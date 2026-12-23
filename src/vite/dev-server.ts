@@ -1,13 +1,14 @@
 import { sep } from 'node:path'
 import type { Connect, ViteDevServer } from 'vite'
-import { articleDataPath, ogImagePath } from '../core/asset-paths.js'
-import { feed } from '../core/feed.js'
-import { toPost } from '../core/posts.js'
-import { toSearchEntry } from '../core/search.js'
+import { listOutputs } from '../core/list-outputs.js'
+import { articleDataPath, ogImagePath } from '../core/paths.js'
 import type { Article, Site } from '../core/types.js'
 import type { SocialImages } from './social-images.js'
 
-/** 記事の読み込み結果を保持し、原稿が変わったら破棄してブラウザを再読み込みさせる。 */
+/**
+ * 記事の読み込み結果を、公開状態が変わるまで保持する。
+ * 原稿が変わったときは、ブラウザも再読み込みさせる。
+ */
 export function createPostCache(server: ViteDevServer, postsDir: string, load: () => Promise<Article[]>) {
   let cache: Promise<Article[]> | undefined
 
@@ -18,12 +19,22 @@ export function createPostCache(server: ViteDevServer, postsDir: string, load: (
     server.ws.send({ type: 'full-reload' })
   })
 
-  return () => {
+  function loadCached() {
     cache ??= load().catch((error) => {
       cache = undefined
       throw error
     })
     return cache
+  }
+
+  return async () => {
+    const loaded = loadCached()
+    const articles = await loaded
+    const isOutdated = articles.some(({ status, publishedAt }) => status === 'scheduled' && publishedAt <= Date.now())
+    if (!isOutdated) return articles
+    // 同時に待っていたほかのリクエストが、先に読み込み直しているかもしれない。
+    if (cache === loaded) cache = undefined
+    return loadCached()
   }
 }
 
@@ -50,19 +61,14 @@ export function createDevMiddleware(
 }
 
 async function createAsset(key: string, site: Site, images: SocialImages, articles: Article[]) {
-  if (key === 'posts.json') return json(articles.map(toPost))
-  if (key === 'search.json') return json(articles.map(toSearchEntry))
-  if (key === 'feed.xml') return { type: 'application/rss+xml', body: feed(site, articles) }
+  const list = listOutputs.get(key)
+  if (list) return { type: list.contentType, body: list.render(site, articles) }
 
   for (const article of articles) {
-    if (key === articleDataPath(article.slug)) return json(article)
+    if (key === articleDataPath(article.slug)) return { type: 'application/json', body: JSON.stringify(article) }
     if (key === ogImagePath(article.slug)) {
       const png = await images.render(article)
       return png && { type: 'image/png', body: png }
     }
   }
-}
-
-function json(data: unknown) {
-  return { type: 'application/json', body: JSON.stringify(data) }
 }

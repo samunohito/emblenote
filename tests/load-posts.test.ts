@@ -1,30 +1,63 @@
-import { expect, test } from 'vitest'
-import { loadPosts } from '../src/markdown/load-posts.js'
+import { expect, onTestFinished, test, vi } from 'vitest'
+import { type LoadOptions, loadPosts } from '../src/markdown/load-posts.js'
 import { createTempDir } from './temp-dir.js'
 
-test('下書きはプレビューでのみ読み込む', async () => {
+const options: LoadOptions = { statuses: ['published'], now: 0, timeZone: 'UTC' }
+
+test('指定した公開状態の記事だけを読み込む', async () => {
   const { root, write } = await createTempDir()
   await write('2026-01-01-live.md', '# Live')
-  await write('drafts/2026-02-01-hidden.md', '# Hidden')
   await write('2026-02-01-draft.md', '---\npublished: false\n---\n# Draft')
+  await write('2026-03-01-timed.md', '---\npublishedAt: 2099-01-01 00:00\n---\n# Timed')
+  await write('drafts/2026-04-01-hidden.md', '# Hidden')
+  // 下書きの公開日時は、予約として扱わない。
+  await write('drafts/2026-05-01-timed.md', '---\npublishedAt: 2099-01-01 00:00\n---\n# Hidden')
 
-  const preview = await loadPosts(root, { preview: true, now: 0, timeZone: 'Asia/Tokyo' })
-  expect(preview.filter((post) => post.draft)).toHaveLength(2)
+  const load = async (...statuses: LoadOptions['statuses']) =>
+    (await loadPosts(root, { ...options, statuses })).map(({ slug, status }) => [slug, status]).sort()
 
-  const published = await loadPosts(root, { now: 0, timeZone: 'Asia/Tokyo' })
-  expect(published.map((post) => post.slug)).toEqual(['2026-01-01-live'])
+  const published = ['2026-01-01-live', 'published']
+  const scheduled = ['2026-03-01-timed', 'scheduled']
+  const drafts = ['2026-02-01-draft', 'drafts/2026-04-01-hidden', 'drafts/2026-05-01-timed'].map((slug) => [
+    slug,
+    'draft',
+  ])
+  expect(await load('published')).toEqual([published])
+  expect(await load('published', 'scheduled')).toEqual([published, scheduled])
+  expect(await load('published', 'scheduled', 'draft')).toEqual([published, scheduled, ...drafts].sort())
+})
+
+test('曲のURLを解決できなくても、記事を読み込んで通常のリンクとして残す', async () => {
+  vi.stubGlobal('fetch', async () => new Response(null, { status: 500 }))
+  onTestFinished(() => void vi.unstubAllGlobals())
+  const { root, write } = await createTempDir()
+  await write('2026-01-01-song.md', '# Song\n\nhttps://soundcloud.com/a/b\n\nhttps://suno.com/song/abcd')
+
+  const [article] = await loadPosts(root, { ...options, music: true })
+  expect(article.players).toEqual({ 4: { service: 'Suno', url: 'https://suno.com/song/abcd' } })
+})
+
+test('値が空欄の項目は、省略したものとして扱う', async () => {
+  const { root, write } = await createTempDir()
+  await write('2026-01-01-blank.md', '---\ncategory:\nimage:\ntags:\ndescription:\npublishedAt:\nid:\n---\n# Blank')
+  const [article] = await loadPosts(root, options)
+  expect(JSON.parse(JSON.stringify(article))).toEqual({
+    ...{ id: '2026-01-01-blank', slug: '2026-01-01-blank', title: 'Blank', date: '2026-01-01' },
+    ...{ publishedAt: Date.parse('2026-01-01T00:00:00Z'), status: 'published', description: '', tags: [] },
+    ...{ body: '', headings: [], players: {} },
+  })
 })
 
 test('存在しない日付はエラーにする', async () => {
   const { root, write } = await createTempDir()
   await write('2026-02-01-timed.md', '---\npublishedAt: 2026-02-29 00:00\n---\n# Invalid')
-  await expect(loadPosts(root, { now: 0, timeZone: 'UTC' })).rejects.toThrow(/Invalid date/)
+  await expect(loadPosts(root, options)).rejects.toThrow(/Invalid date/)
 })
 
 test('夏時間で飛ばされる時刻はエラーにする', async () => {
   const { root, write } = await createTempDir()
   await write('2026-03-08-skipped.md', '---\npublishedAt: 2026-03-08 02:30\n---\n# Skipped')
-  await expect(loadPosts(root, { now: 0, timeZone: 'America/New_York' })).rejects.toThrow('Invalid local time')
+  await expect(loadPosts(root, { ...options, timeZone: 'America/New_York' })).rejects.toThrow('Invalid local time')
 })
 
 test('オフセット付きとタイムゾーン指定の日時を同じ時刻に解釈し、同時刻はスラッグ順に並べる', async () => {
@@ -32,9 +65,13 @@ test('オフセット付きとタイムゾーン指定の日時を同じ時刻�
   await write('2026-06-01-b.md', '---\npublishedAt: 2026-06-01 12:00\n---\n# Article')
   await write('2026-06-01-a.md', '---\npublishedAt: 2026-06-01T18:00:00+02:00\n---\n# Article')
 
-  const posts = await loadPosts(root, { now: Date.parse('2026-06-01T16:00:00Z'), timeZone: 'America/New_York' })
+  const posts = await loadPosts(root, {
+    ...options,
+    now: Date.parse('2026-06-01T16:00:00Z'),
+    timeZone: 'America/New_York',
+  })
   expect(posts.map((post) => post.slug)).toEqual(['2026-06-01-a', '2026-06-01-b'])
-  expect(posts[0].time).toBe(posts[1].time)
+  expect(posts[0].publishedAt).toBe(posts[1].publishedAt)
 })
 
 test.each([
@@ -46,5 +83,5 @@ test.each([
   const { root, write } = await createTempDir()
   await write('2026-06-01-a.md', '# Article')
   await write('2026-06-01-b.md', `---\n${frontMatter}\n---\n# Article`)
-  await expect(loadPosts(root, { now: Date.now(), timeZone: 'UTC' })).rejects.toThrow(message)
+  await expect(loadPosts(root, options)).rejects.toThrow(message)
 })

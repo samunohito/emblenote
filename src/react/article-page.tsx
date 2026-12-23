@@ -1,16 +1,22 @@
+import { type RefObject, useEffect } from 'react'
 import type { Article, Post } from '../core/types.js'
-import { useBlog } from './blog-provider.js'
+import { useBlog, useBlogPost } from './blog-provider.js'
 import { MarkdownBody } from './markdown-body.js'
-import { ErrorMessage, LoadingMessage, PostDate, useLabels } from './parts.js'
-import { Slot } from './slot.js'
-import type { BlogClassNames, BlogComponents } from './types.js'
+import { ErrorMessage, LoadingMessage, PostDate } from './parts.js'
+import { usePostView } from './use-post-view.js'
+import { Slot, useView } from './view.js'
 
-// MarkdownBody は props が変わらない限り再描画しない。未指定のときも毎回同じ値を渡す。
-const NO_COMPONENTS: BlogComponents = {}
-const NO_CLASS_NAMES: BlogClassNames = {}
+type ArticlePageProps = {
+  root: RefObject<HTMLElement | null>
+  onPostView?: (post: Article) => void
+}
 
-export function ArticlePage() {
-  const { post, error } = useBlog()
+export function ArticlePage({ root, onPostView }: ArticlePageProps) {
+  const { post, error, stale } = useBlogPost()
+  // 前回取得した記事は、変更されたり削除されたりしているかもしれないので、取得し直すまで通知しない。
+  usePostView(stale ? undefined : post, onPostView)
+  useScrollToHash(root, post)
+
   if (error) {
     return (
       <>
@@ -28,13 +34,22 @@ export function ArticlePage() {
   )
 }
 
+/** 本文は後から描画されるため、URLのハッシュが指す見出しへ自前で移動する。 */
+function useScrollToHash(root: RefObject<HTMLElement | null>, post?: Article) {
+  useEffect(() => {
+    if (!post || !location.hash) return
+    const anchor = document.getElementById(location.hash.slice(1))
+    if (anchor && root.current?.contains(anchor)) anchor.scrollIntoView?.()
+  }, [post, root])
+}
+
 function BackToList() {
   const { link } = useBlog()
-  return <a {...link()}>{useLabels().list}</a>
+  return <a {...link()}>{useView().labels.list}</a>
 }
 
 function ArticleView({ post }: { post: Article }) {
-  const { components = NO_COMPONENTS, classNames = NO_CLASS_NAMES, headingLevel = 1 } = useBlog().options
+  const { headingLevel, markdown } = useView()
   return (
     <Slot name="Article" as="article" post={post}>
       <Slot name="ArticleHeader" as="header" post={post}>
@@ -44,17 +59,18 @@ function ArticleView({ post }: { post: Article }) {
         </Slot>
       </Slot>
       {post.headings.length > 0 && <TableOfContents post={post} />}
-      <MarkdownBody article={post} components={components} classNames={classNames} headingLevel={headingLevel} />
+      <MarkdownBody article={post} headingLevel={headingLevel} options={markdown} />
       <ArticleFooter post={post} />
     </Slot>
   )
 }
 
 function TableOfContents({ post }: { post: Article }) {
+  const { labels } = useView()
   return (
-    <Slot name="TableOfContents" as="nav" post={post}>
+    <Slot name="TableOfContents" as="nav" aria-label={labels.toc} post={post}>
       <details>
-        <summary>{useLabels().toc}</summary>
+        <summary>{labels.toc}</summary>
         {post.headings.map((heading) => (
           <div key={heading.id}>
             <a href={`#${heading.id}`}>{heading.text}</a>
@@ -67,11 +83,12 @@ function TableOfContents({ post }: { post: Article }) {
 
 function ArticleFooter({ post }: { post: Article }) {
   const { posts } = useBlog()
+  const { labels } = useView()
   // posts は新しい順に並んでいる。
   const index = posts.findIndex(({ slug }) => slug === post.slug)
   return (
     <Slot name="ArticleFooter" as="footer" post={post}>
-      <nav>
+      <nav aria-label={labels.adjacent}>
         <AdjacentPostLink post={posts[index + 1]} />
         <AdjacentPostLink post={posts[index - 1]} />
       </nav>

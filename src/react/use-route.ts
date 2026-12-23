@@ -1,45 +1,64 @@
-import { type MouseEvent, useEffect, useState } from 'react'
+import { type MouseEvent, useReducer, useSyncExternalStore } from 'react'
+import { readSlug } from '../core/paths.js'
 import type { Post } from '../core/types.js'
-import type { BlogProps, LinkProps } from './types.js'
 
-type RouteOptions = Pick<BlogProps, 'postId' | 'onNavigate'> & { base: string }
+/** ホスト側のルーターとの接続 */
+export type BlogRouter = {
+  /** 現在のURLのパス。basePath を含む。 */
+  pathname: string
+  navigate: (path: string) => void
+}
 
-/** 表示中の記事（一覧なら空文字）を管理する。postId が渡されていればそれを優先する。 */
-export function useRoute({ base, postId, onNavigate }: RouteOptions) {
-  const [path, setPath] = useState(() => postId ?? readSlug(base))
+export type LinkProps = { href: string; onClick: (event: MouseEvent<HTMLAnchorElement>) => void }
 
-  useEffect(() => {
-    if (postId !== undefined) return
-    const syncWithUrl = () => setPath(readSlug(base))
-    window.addEventListener('popstate', syncWithUrl)
-    return () => window.removeEventListener('popstate', syncWithUrl)
-  }, [postId, base])
+/** 表示中の記事のスラッグ（一覧なら undefined）を管理する。router がなければ自分でURLを読み書きする。 */
+export function useRoute(basePath: string, router?: BlogRouter) {
+  const browserRouter = useBrowserRouter()
+  const activeRouter = router ?? browserRouter
 
   /** 記事へのリンクの props を作る。post を省略すると一覧へのリンクになる。 */
   function link(post?: Post): LinkProps {
-    const href = post ? `${base}/${post.slug}` : base
+    const href = post ? `${basePath}/${post.slug}` : basePath
     return {
       href,
       onClick(event) {
         if (!isPlainClick(event)) return
         event.preventDefault()
-        if (onNavigate) onNavigate(href)
-        else history.pushState(null, '', href)
-        setPath(post?.slug ?? '')
+        activeRouter.navigate(href)
       },
     }
   }
 
-  return { current: postId ?? path, link }
+  return { slug: readSlug(basePath, activeRouter.pathname) || undefined, link }
 }
 
-function readSlug(base: string) {
-  const { pathname } = location
-  return pathname.startsWith(base + '/') ? pathname.slice(base.length + 1).replace(/\/$/, '') : ''
+function useBrowserRouter(): BlogRouter {
+  // サーバーではURLが分からないため、一覧として描画する。
+  const pathname = useSyncExternalStore(
+    subscribeToHistory,
+    () => location.pathname,
+    () => '',
+  )
+  // pushState はイベントを起こさないので、自分で再描画してURLを読み直す。
+  const [, refresh] = useReducer((count: number) => count + 1, 0)
+  return {
+    pathname,
+    navigate(path) {
+      history.pushState(null, '', path)
+      refresh()
+    },
+  }
 }
 
-/** 新しいタブで開く操作などはブラウザに任せる。 */
-function isPlainClick(event: MouseEvent) {
+function subscribeToHistory(onChange: () => void) {
+  window.addEventListener('popstate', onChange)
+  return () => window.removeEventListener('popstate', onChange)
+}
+
+/** 新しいタブで開く操作やリンク、ダウンロードなどはブラウザに任せる。 */
+function isPlainClick(event: MouseEvent<HTMLAnchorElement>) {
+  const { target } = event.currentTarget
+  if ((target && target !== '_self') || event.currentTarget.hasAttribute('download')) return false
   const hasModifier = event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
   return !event.defaultPrevented && event.button === 0 && !hasModifier
 }

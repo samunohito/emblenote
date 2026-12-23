@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { findPlayers, resolveRecording } from '../src/embeds/index.js'
+import { findPlayers } from '../src/embeds/find-players.js'
+import { resolveRecording } from '../src/embeds/resolve-recording.js'
 
 test('単独行のURLだけをプレイヤーにし、明示的なリンクとコードは変換しない', async () => {
   const url = 'https://suno.com/song/abcd'

@@ -9,6 +9,7 @@ const ja = {
   draft: '下書き',
   scheduled: '予約中',
   toc: '目次',
+  adjacent: '前後の記事',
   category: 'カテゴリ',
   tag: 'タグ',
 }
@@ -26,6 +27,7 @@ const en: Labels = {
   draft: 'Draft',
   scheduled: 'Scheduled',
   toc: 'Contents',
+  adjacent: 'Adjacent posts',
   category: 'Category',
   tag: 'Tag',
 }

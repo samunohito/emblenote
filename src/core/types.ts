@@ -1,5 +1,7 @@
 export type Site = { basePath: string; title: string; siteUrl: string }
 
+export type PostStatus = 'published' | 'scheduled' | 'draft'
+
 /** 一覧に必要な記事情報。本文は含まない。 */
 export type Post = {
   id: string
@@ -8,9 +10,8 @@ export type Post = {
   /** ファイル名の日付（YYYY-MM-DD） */
   date: string
   /** 公開時刻（エポックミリ秒） */
-  time: number
-  draft: boolean
-  scheduled: boolean
+  publishedAt: number
+  status: PostStatus
   description: string
   image?: string
   category?: string
@@ -31,12 +32,13 @@ export type Article = Post & {
 
 export type SearchEntry = { slug: string; text: string }
 
+export type ScheduledArticle = Article & { status: 'scheduled' }
+
 export type ScheduleEntry = {
-  article: Article
+  article: ScheduledArticle
   html: string
   /** 自動生成したOGP画像（Base64） */
   png?: string
-  search: SearchEntry
 }
 
 /** ビルド時に書き出し、Workerが読み込む予約記事の一覧 */

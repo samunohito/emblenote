@@ -1,19 +1,16 @@
 import { useEffect, useRef } from 'react'
 import type { Article } from '../core/types.js'
-import type { BlogProps } from './types.js'
 
-type PostViewOptions = Pick<BlogProps, 'onPostView'> & { post?: Article; current: string; active: boolean }
-
-/** 公開済みの記事が表示されたら、1回の訪問につき1度だけ通知する。 */
-export function usePostView({ post, current, active, onPostView }: PostViewOptions) {
-  const notifiedId = useRef<string | undefined>(undefined)
+/**
+ * 公開済みの記事が表示されたら、1度だけ通知する。
+ * 再び表示されると記事を取得し直して別のオブジェクトになるので、同じ記事でも改めて通知する。
+ */
+export function usePostView(post: Article | undefined, onPostView?: (post: Article) => void) {
+  const notifiedPost = useRef<Article>(undefined)
 
   useEffect(() => {
-    // 一覧に戻るか非表示になったら訪問が終わったとみなし、次に開いたときは改めて通知する。
-    if (!active || !current) notifiedId.current = undefined
-    if (!active || !post || post.draft || post.scheduled) return
-    if (notifiedId.current === post.id) return
-    notifiedId.current = post.id
+    if (post?.status !== 'published' || notifiedPost.current === post) return
+    notifiedPost.current = post
     onPostView?.(post)
-  }, [post, active, current, onPostView])
+  }, [post, onPostView])
 }

@@ -1,36 +1,20 @@
 import type { Post } from '../core/types.js'
-import { useBlog } from './blog-provider.js'
-import { ErrorMessage, LoadingMessage, PostDate, useLabels } from './parts.js'
-import { Slot } from './slot.js'
-import type { HeadingTag } from './types.js'
-import type { PaginationState } from './use-pagination.js'
+import { useBlog, useBlogList } from './blog-provider.js'
+import { ErrorMessage, LoadingMessage, PostDate } from './parts.js'
+import { Slot, useView } from './view.js'
 
-export function PostListPage({ pagination }: { pagination: PaginationState }) {
-  const { options, categories, category, setCategory, tags, tag, setTag } = useBlog()
-  const labels = useLabels()
-  const Title: HeadingTag = `h${options.headingLevel ?? 1}`
-  const backToFirstPage = () => pagination.setPage(1)
-
-  /** 選択中のものをもう一度押すと解除する。 */
-  function toggle(value: string, selected: string, select: (value: string) => void) {
-    select(value === selected ? '' : value)
-    backToFirstPage()
-  }
-
+export function PostListPage() {
+  const { headingLevel, labels } = useView()
+  const { categories, category, setCategory, tags, tag, setTag, pages } = useBlogList()
+  const Title = `h${headingLevel}` as const
   return (
     <>
       <Title>{labels.list}</Title>
-      <SearchInput onSearch={backToFirstPage} />
+      <SearchInput />
       {categories.length > 0 && (
         <div role="group" aria-label={labels.category}>
           {categories.map((value) => (
-            <FilterButton
-              key={value}
-              name="Category"
-              value={value}
-              pressed={value === category}
-              onClick={() => toggle(value, category, setCategory)}
-            />
+            <FilterButton key={value} name="Category" value={value} current={category} onChange={setCategory} />
           ))}
         </div>
       )}
@@ -38,50 +22,48 @@ export function PostListPage({ pagination }: { pagination: PaginationState }) {
         <div role="group" aria-label={labels.tag}>
           <Slot name="TagList">
             {tags.map((value) => (
-              <FilterButton
-                key={value}
-                name="Tag"
-                value={value}
-                pressed={value === tag}
-                onClick={() => toggle(value, tag, setTag)}
-              />
+              <FilterButton key={value} name="Tag" value={value} current={tag} onChange={setTag} />
             ))}
           </Slot>
         </div>
       )}
-      <ListContent visiblePosts={pagination.visiblePosts} />
-      {pagination.pages > 1 && <Pagination {...pagination} />}
+      <ListContent />
+      {pages > 1 && <Pagination />}
     </>
   )
 }
 
-function SearchInput({ onSearch }: { onSearch: () => void }) {
-  const { query, search } = useBlog()
-  const labels = useLabels()
-  const handleSearch = (value: string) => {
-    search(value)
-    onSearch()
-  }
+function SearchInput() {
+  const { labels } = useView()
+  const { query, setQuery } = useBlogList()
   return (
-    <Slot name="SearchInput" value={query} search={handleSearch}>
+    <Slot name="SearchInput" value={query} onChange={setQuery}>
       <input
         type="search"
         placeholder={labels.search}
         aria-label={labels.search}
         value={query}
-        onChange={(event) => handleSearch(event.target.value)}
+        onChange={(event) => setQuery(event.target.value)}
       />
     </Slot>
   )
 }
 
-type FilterButtonProps = { name: 'Category' | 'Tag'; value: string; pressed: boolean; onClick: () => void }
+type FilterButtonProps = {
+  name: 'Category' | 'Tag'
+  value: string
+  current: string
+  onChange: (value: string) => void
+}
 
-function FilterButton({ name, value, pressed, onClick }: FilterButtonProps) {
+function FilterButton({ name, value, current, onChange }: FilterButtonProps) {
+  const selected = value === current
+  // 選択中のものをもう一度押すと解除する。
+  const toggle = () => onChange(selected ? '' : value)
   return (
     <span>
-      <Slot name={name} as="span" value={value} onClick={onClick}>
-        <button type="button" aria-pressed={pressed} onClick={onClick}>
+      <Slot name={name} as="span" value={value} selected={selected} onClick={toggle}>
+        <button type="button" aria-pressed={selected} onClick={toggle}>
           {value}
         </button>
       </Slot>
@@ -89,30 +71,38 @@ function FilterButton({ name, value, pressed, onClick }: FilterButtonProps) {
   )
 }
 
-function ListContent({ visiblePosts }: { visiblePosts: Post[] }) {
-  const { loading, error, query, results } = useBlog()
-  if (loading) return <LoadingMessage />
-  if (error) return <ErrorMessage error={error} />
-
-  const list = <PostList posts={visiblePosts} />
-  if (!query) return list
+function ListContent() {
+  const { labels } = useView()
+  const { loading, error, results } = useBlogList()
+  const isReady = !loading && !error
   return (
-    <Slot name="SearchResults" posts={results}>
-      {list}
-    </Slot>
+    <>
+      {isReady && results.length > 0 && <PostList />}
+      {/* 中身が変わったときに読み上げられるよう、伝えることがない間も要素を残す。 */}
+      <div role="status">
+        {loading && <LoadingMessage />}
+        {error && <ErrorMessage error={error} />}
+        {isReady && !results.length && <Slot name="Empty">{labels.empty}</Slot>}
+      </div>
+    </>
   )
 }
 
-function PostList({ posts }: { posts: Post[] }) {
-  const labels = useLabels()
-  if (!posts.length) return <Slot name="Empty">{labels.empty}</Slot>
-  return (
-    <Slot name="PostList" posts={posts}>
-      {posts.map((post) => (
+function PostList() {
+  const { isSearching, results, visiblePosts } = useBlogList()
+  const list = (
+    <Slot name="PostList" posts={visiblePosts}>
+      {visiblePosts.map((post) => (
         <div key={post.slug}>
           <PostCard post={post} />
         </div>
       ))}
+    </Slot>
+  )
+  if (!isSearching) return list
+  return (
+    <Slot name="SearchResults" posts={results}>
+      {list}
     </Slot>
   )
 }
@@ -128,10 +118,11 @@ function PostCard({ post }: { post: Post }) {
   )
 }
 
-function Pagination({ page, pages, setPage }: Omit<PaginationState, 'visiblePosts'>) {
-  const labels = useLabels()
+function Pagination() {
+  const { labels } = useView()
+  const { page, pages, setPage } = useBlogList()
   return (
-    <Slot name="Pagination" as="nav" page={page} pages={pages} setPage={setPage}>
+    <Slot name="Pagination" as="nav" page={page} pages={pages} onPageChange={setPage}>
       <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)}>
         {labels.prev}
       </button>{' '}

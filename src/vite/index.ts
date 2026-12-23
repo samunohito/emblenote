@@ -1,11 +1,14 @@
-import { mkdir, writeFile } from 'node:fs/promises'
-import { resolve, sep } from 'node:path'
-import type { Plugin, ResolvedConfig } from 'vite'
-import type { Article, Site } from '../core/types.js'
-import { DRAFTS, loadPosts } from '../markdown/load-posts.js'
+import { existsSync } from 'node:fs'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
+import type { IndexHtmlTransformContext, Plugin, ResolvedConfig } from 'vite'
+import { readSlug } from '../core/paths.js'
+import type { Article, PostStatus, Site } from '../core/types.js'
+import { loadPosts } from '../markdown/load-posts.js'
 import { createBlogFiles } from './blog-files.js'
 import { createDevMiddleware, createPostCache } from './dev-server.js'
 import { injectMetadata } from './page-metadata.js'
+import { assertSafeOutput, assertSafePublic, getWatchPaths } from './safe-dirs.js'
 import { createSocialImages } from './social-images.js'
 
 export type BlogOptions = Partial<Site> & {
@@ -16,8 +19,8 @@ export type BlogOptions = Partial<Site> & {
   cloudflare?: boolean
 }
 
-/** 予約記事を書き出すディレクトリ。未公開の本文を含むため、配信対象に入れてはならない。 */
-const PRIVATE_DIR = '.vite-blog'
+/** 予約記事の書き出し先。未公開の本文を含むため、配信対象に入れてはならない。 */
+const SCHEDULE_FILE = '.vite-blog/schedule.json'
 
 export function blog(options: BlogOptions = {}): Plugin {
   const site = resolveSite(options)
@@ -25,44 +28,81 @@ export function blog(options: BlogOptions = {}): Plugin {
   const images = createSocialImages(site, !!options.ogImage)
 
   // 以下はViteのフックで設定する。
+  let isPreview = false
+  let config: ResolvedConfig
   let postsDir: string
-  let privateDir: string
+  let scheduleFile: string
+  let currentBuild: { articles?: Promise<Article[]>; schedule?: string } | undefined
   let getPreviewArticles: () => Promise<Article[]>
 
-  const load = (preview: boolean) =>
+  const load = (statuses: PostStatus[], now: number) =>
     loadPosts(postsDir, {
-      preview,
-      now: Date.now(),
+      statuses,
+      now,
       timeZone: options.timeZone ?? 'Asia/Tokyo',
       music: options.music,
-      includeScheduled: options.cloudflare,
     })
 
   return {
     name: 'vite-blog',
 
-    config: () => ({ define: { __VITE_BLOG_BASE__: JSON.stringify(basePath) } }),
+    config(_, env) {
+      isPreview = !!env.isPreview
+      return { define: { __VITE_BLOG_BASE__: JSON.stringify(basePath) } }
+    },
 
-    configResolved(config) {
+    configResolved(resolvedConfig) {
+      config = resolvedConfig
+      // 監視を終えても closeBundle や watchChange では破棄されないので、次のビルドに持ち越さない。
+      currentBuild = undefined
       postsDir = resolve(config.root, options.directory ?? 'posts')
-      privateDir = resolve(config.root, PRIVATE_DIR)
-      assertSafeDirs(getOutputDirs(config), config.publicDir, postsDir, privateDir)
+      scheduleFile = resolve(config.root, SCHEDULE_FILE)
+      assertSafeOutput(config, postsDir, scheduleFile)
+      // ビルドで何を公開するかは環境ごとに異なるため、renderStart で調べる。
+      if (config.command === 'build') return
+      const servedDir = isPreview ? resolve(config.root, config.environments.client.build.outDir) : config.publicDir
+      if (servedDir) assertSafePublic(servedDir, postsDir, scheduleFile)
+    },
+
+    buildStart() {
+      // 原稿は import されないため、登録しないと監視ビルドで変更に気づけない。
+      for (const path of getWatchPaths(postsDir)) this.addWatchFile(path)
+    },
+
+    // 監視ビルドでは closeBundle も出力ごとに呼ばれるので、再ビルドの前に呼ばれる watchChange で破棄する。
+    closeBundle() {
+      if (!this.meta.watchMode) currentBuild = undefined
+    },
+    watchChange() {
+      currentBuild = undefined
+    },
+
+    // Viteが出力先を空にして public をコピーする直前に、ビルドの開始後に置かれたリンクも調べる。
+    renderStart: {
+      order: 'pre',
+      handler() {
+        assertSafeOutput(config, postsDir, scheduleFile)
+        const { write, copyPublicDir } = this.environment.config.build
+        if (write && copyPublicDir && config.publicDir) assertSafePublic(config.publicDir, postsDir, scheduleFile)
+      },
     },
 
     configureServer(server) {
-      getPreviewArticles = createPostCache(server, postsDir, () => load(true))
+      getPreviewArticles = createPostCache(server, postsDir, () =>
+        load(['published', 'scheduled', 'draft'], Date.now()),
+      )
       server.middlewares.use(createDevMiddleware(site, images, getPreviewArticles))
     },
 
     // 開発サーバー用。ビルド時のHTMLは generateBundle で生成する。
     async transformIndexHtml(html, context) {
-      if (!context.server) return html
-      const path = (context.originalUrl ?? context.path).split('?')[0].replace(/\/$/, '')
-      if (path === basePath) return injectMetadata(html, site)
-      if (!path.startsWith(basePath + '/')) return html
+      if (!context.server || isHostPage(context)) return html
+      const slug = readSlug(basePath, (context.originalUrl ?? context.path).split('?')[0])
+      if (slug === undefined) return html
+      if (slug === '') return injectMetadata(html, site)
 
       const articles = await getPreviewArticles()
-      const article = articles.find(({ slug }) => `${basePath}/${slug}` === path)
+      const article = articles.find((article) => article.slug === slug)
       return article ? injectMetadata(html, site, article, images.urlFor(article)) : html
     },
 
@@ -72,54 +112,48 @@ export function blog(options: BlogOptions = {}): Plugin {
         const entry = bundle['index.html']
         if (entry?.type !== 'asset' || typeof entry.source !== 'string') throw Error('vite-blog requires index.html')
 
-        const { files, schedule } = await createBlogFiles(entry.source, site, images, await load(false))
+        // 出力が複数あると、出力ごとに呼ばれる。途中で公開時刻を過ぎたり、曲情報の取得に失敗したりしても、
+        // 出力どうしの内容が食い違わないよう、ビルドが終わるまで同じ読み込み結果を使う。
+        currentBuild ??= {}
+        const build = currentBuild
+        // 予約記事は schedule.json に書き出すときだけ読み込み、それ以外のビルドには存在ごと渡さない。
+        build.articles ??= load(options.cloudflare ? ['published', 'scheduled'] : ['published'], Date.now())
+        const { files, schedule } = await createBlogFiles(entry.source, site, images, await build.articles)
         for (const { name, source } of files) {
           this.emitFile({ type: 'asset', fileName: `${basePath.slice(1)}/${name}`, source })
         }
         if (options.cloudflare) {
-          await mkdir(privateDir, { recursive: true })
-          await writeFile(resolve(privateDir, 'schedule.json'), JSON.stringify(schedule))
+          const json = JSON.stringify(schedule)
+          // 予約記事のHTMLは1種類しか保存できないため、スクリプトのファイル名などが違うと、ほかの出力では表示できない。
+          if ((build.schedule ??= json) !== json) throw Error('Scheduled posts require the same HTML in every output')
+          await mkdir(dirname(scheduleFile), { recursive: true })
+          // ほかのプラグインが、ここまでの間に保存先をリンクに変えていないか調べ直す。
+          assertSafeOutput(config, postsDir, scheduleFile)
+          await writeIfChanged(scheduleFile, json)
         }
       },
     },
   }
 }
 
+/** 保存先が監視範囲に入る設定では、同じ内容でも書き込むたびに再ビルドが始まり、終わらなくなる。 */
+async function writeIfChanged(file: string, content: string) {
+  const current = await readFile(file, 'utf8').catch(() => undefined)
+  if (content !== current) await writeFile(file, content)
+}
+
+/** ブログのページはホストの index.html を使い回す。URLが同じでも、ほかのHTMLファイルがあればホストのページとみなす。 */
+function isHostPage({ path, filename }: IndexHtmlTransformContext) {
+  return path !== '/index.html' && path.endsWith('.html') && existsSync(filename)
+}
+
 function resolveSite(options: BlogOptions): Site {
   const basePath = options.basePath ?? '/blog'
-  if (!/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(basePath)) throw Error('Invalid blog basePath')
+  // 静的配信は /index をフォルダそのもののページとみなすため、ブログのページと区別できない。
+  if (!/^(?:\/[a-zA-Z0-9_-]+)+(?<!\/index)$/.test(basePath)) throw Error('Invalid blog basePath')
   return {
     basePath,
     title: options.title ?? 'Blog',
     siteUrl: new URL(options.siteUrl ?? 'http://localhost:5173').origin,
   }
-}
-
-/** 全環境の出力先を絶対パスで返す。 */
-function getOutputDirs({ root, environments }: ResolvedConfig) {
-  return Object.values(environments).flatMap(({ build }) => {
-    const dirs = [build.rolldownOptions.output ?? []].flat().flatMap(({ dir }) => dir ?? [])
-    // output.dir の相対パスは、空にする場所はルート、書き込む場所は実行したフォルダが基準になる。
-    return [resolve(root, build.outDir), ...dirs.flatMap((dir) => [resolve(root, dir), resolve(dir)])]
-  })
-}
-
-function assertSafeDirs(outputDirs: string[], publicDir: string, postsDir: string, privateDir: string) {
-  for (const dir of publicDir ? [...outputDirs, publicDir] : outputDirs) {
-    if (contains(dir, postsDir) || contains(dir, privateDir)) {
-      throw Error('Blog sources must be outside public assets')
-    }
-  }
-  // publicDir はそのままコピーされるため、下書きの原稿も公開される。
-  if (publicDir && contains(resolve(postsDir, DRAFTS), publicDir)) {
-    throw Error('Blog drafts must be outside public assets')
-  }
-  // Viteはビルドの前に出力先を空にするため、配下に出力すると原稿が消える。
-  for (const dir of outputDirs) {
-    if (contains(postsDir, dir)) throw Error(`Build output must be outside blog sources: ${dir}`)
-  }
-}
-
-function contains(parent: string, child: string) {
-  return child === parent || child.startsWith(parent + sep)
 }

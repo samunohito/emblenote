@@ -74,7 +74,7 @@ tags: [React, Vite]
 - `publishedAt: 2026-12-24 12:00` で予約します。オフセットなしの日時は `timeZone`（既定は Asia/Tokyo）で解釈します。夏時間の境界では明示的なオフセットを推奨します。ファイル名の日付だけでは予約されません。
 - 一覧は公開時刻の降順です。時刻省略時はファイル名の日付の午前0時を使い、同時刻ならファイル名の昇順です。
 - `description` は省略時に本文から抽出し、`image` はサイト内の絶対パスまたはHTTPSのURLを指定します。
-- `siteUrl` は本番のオリジンを指定します。省略時は http://localhost:5173 です。ブログ用のパスは `basePath` に指定します。
+- `siteUrl` は本番のオリジンを指定します。省略時は http://localhost:5173 です。ブログ用のパスは `basePath` に指定します。末尾を `/index` にはできません。
 
 ## 見た目とルーティング
 
@@ -87,44 +87,91 @@ Tailwind 4は原稿のMarkdownも走査します。そのままでは、下書�
 @source not './posts';
 ```
 
+原稿やそのフォルダをシンボリックリンクやハードリンクで置いている場合、リンク元もTailwindの走査範囲にあれば、同じように除外してください。出力先の `dist` も、`.gitignore` に含めていなければ除外してください。
+
+画面の部品は `components` と `classNames`、本文のMarkdownのタグは `markdown` で変えます。
+
 ```tsx
-<Blog
-  headingLevel={2}
-  classNames={{ articleTitle: 'title', h2: 'section', p: 'body-text' }}
-  components={{
-    h2: ({ node, ...props }) => <h3 {...props} />,
-    PostCard: ({ post, href, onClick, className }) => (
-      <a {...{ href, onClick, className }}>{post.title}</a>
-    ),
-  }}
-/>
+import { Blog, type BlogComponents, type MarkdownOptions } from '@samunohito/vite-blog/react'
+
+const components: BlogComponents = {
+  PostCard: ({ post, href, onClick, className }) => (
+    <a {...{ href, onClick, className }}>{post.title}</a>
+  ),
+}
+const markdown: MarkdownOptions = {
+  classNames: { h2: 'section', p: 'body-text' },
+  components: { h2: ({ node, ...props }) => <h3 {...props} /> },
+}
+
+export function BlogPage() {
+  return (
+    <Blog
+      headingLevel={2}
+      classNames={{ articleTitle: 'title' }}
+      components={components}
+      markdown={markdown}
+    />
+  )
+}
 ```
 
-`headingLevel` は1〜6で記事タイトルと一覧タイトルのレベルを設定します。本文は元の見出しから同じだけずらし、h6を上限とします。上の例では本文の ## に h2 の指定が適用されます。独自コンポーネントでは最終的なタグを自分で選び、目次のために id と children を引き継いでください。node はDOMに渡さないでください。
+`components` と `markdown` は、例のようにコンポーネントの外で定義してください。描画のたびに作り直すと本文も作り直され、再生中のプレイヤーが止まります。
 
-Markdownのタグのほか、Article、ArticleHeader、ArticleTitle、ArticleFooter、TableOfContents、PostList、PostCard、PostDate、Category、Tag、TagList、SearchInput、SearchResults、Pagination、Loading、Empty、Error を差し替えられます。クラス名のキーは先頭小文字です。root は全体を指します。既定のページサイズは10で pageSize により変更できます。locale は ja または en、labels と formatDate で個別に上書きできます。
+`headingLevel` は1〜6で記事タイトルと一覧タイトルのレベルを設定します。本文は元の見出しから同じだけずらし、h6を上限とします。`markdown` のキーはずらす前のタグ名です。上の例では本文の ## に h2 の指定が適用されます。独自コンポーネントでは最終的なタグを自分で選び、目次のために id と children を引き継いでください。node はDOMに渡さないでください。
 
-独自ルーターでは `postId`（一覧は空文字、記事はスラッグ）と `onNavigate(path)` をセットで渡してください。非表示のタブでは active を false にできます。全て自作する場合は BlogProvider 内で useBlog()、useBlogPost(id)、useBlogSearch() が利用できます。検索は初回入力時にデータを取得し、本文・タイトル・分類の部分一致で絞り込みます。
+差し替えられる部品は Article、ArticleHeader、ArticleTitle、ArticleFooter、TableOfContents、PostList、PostCard、PostDate、Category、Tag、TagList、SearchInput、SearchResults、Pagination、Loading、Empty、Error です。検索結果が0件のときは、SearchResults ではなく Empty を表示します。`classNames` のキーは先頭を小文字にし、`root` で全体を指します。既定のページサイズは10で pageSize により変更できます。locale は ja または en、labels と formatDate で個別に上書きできます。
+
+### 独自ルーター
+
+ホスト側でルーティングしている場合は、現在のパスと移動用の関数を `router` に渡します。パスには `basePath` を含めます。`pathname` は、移動や「戻る」のたびに更新されるReactの状態から渡してください。`window.location` を直接渡すと、URLだけが変わり、画面が切り替わりません。非表示のタブでは `active` を false にできます。
+
+```tsx
+import { Blog } from '@samunohito/vite-blog/react'
+import { useLocation, useNavigate } from 'react-router'
+
+export function BlogPage() {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  return <Blog router={{ pathname, navigate }} />
+}
+```
+
+ルーターのライブラリを使わない場合の例は [examples/custom-ui/main.tsx](examples/custom-ui/main.tsx) にあります。
+
+### 画面を自作する
+
+`BlogProvider` の中で次のフックを使います。`basePath`、`router`、`active`、`pageSize` は `BlogProvider` に渡します。
+
+| フック | 返すもの |
+| --- | --- |
+| useBlog() | 表示中の記事のスラッグ（一覧では undefined）、リンクを作る link(post)、全記事 |
+| useBlogList() | 検索・分類・タグの条件と設定関数、絞り込み結果、ページ送り |
+| useBlogPost(slug) | 本文を含む記事。スラッグを省略すると表示中の記事。取得し直している間は `stale` が true になり、前回の内容を返す |
+
+記事の `status` は published、scheduled、draft のいずれかです。検索は初回入力時にデータを取得し、本文・タイトル・分類の部分一致で絞り込みます。
 
 ## 配信
 
 `vite build` はホストの index.html を元にブログ専用のHTMLを生成します。出力先が原稿のフォルダと重なる設定は、原稿が消えるのを防ぐためエラーになります。サイト直下での配信を想定し、各パスの index.html が優先されるように設定してください。SNS用メタデータはHTMLに含まれ、本文にはJavaScriptが必要です。RSSは `/blog/feed.xml` です。静的配信では予約日時以降に再ビルド・再配信してください。
 
+出力先は毎回空にしてください。Viteの `build.emptyOutDir` を false にした場合や、出力先がプロジェクトの外にある場合、`createBuilder()` で作った同じビルダーで繰り返しビルドした場合は、前回の出力が残ります。そのままでは、下書きに戻した記事や削除した記事のHTMLとJSONが配信され続けます。
+
 [予約公開・メディア・コメント・解析の連携例](docs/integrations.md)
 
 ## 開発
 
-`src/` 直下のフォルダは、markdown を除いて `@samunohito/vite-blog/<フォルダ名>` として公開され、`index.ts` が入口です。
+`src/` 直下のフォルダのうち、vite、cloudflare、react が `@samunohito/vite-blog/<フォルダ名>` として公開され、`index.ts` が入口です。ほかは内部用です。
 
 | フォルダ | 役割 | 動作する場所 |
 | --- | --- | --- |
-| core | 型、並べ替え、検索、RSSなどの共通処理 | すべて |
-| markdown | 原稿の読み込みと検証（非公開） | Node.js |
+| core | 型と、一覧・検索・RSSの出力の定義（`list-outputs.ts`） | すべて |
+| markdown | 原稿の読み込みと検証 | Node.js |
 | embeds | SoundCloud・SunoのURLから曲情報への変換 | Node.js |
 | og | OGP画像の描画 | Node.js |
 | vite | プラグイン本体。開発サーバーとビルド出力 | Node.js |
 | cloudflare | 予約記事を公開時刻から配信するハンドラー | Workers |
-| react | 画面。`blog.tsx` が起点、状態は `use-blog-model.ts` | ブラウザ |
+| react | 画面。データと状態は `blog-provider.tsx`、見た目は `blog.tsx` が起点 | ブラウザ |
 
 原稿は markdown が読み込み、vite がJSON・HTML・RSSとして出力します。react はそのJSONを取得して描画します。予約記事だけは `.vite-blog/schedule.json` に分けて書き出し、cloudflare が配信します。
 

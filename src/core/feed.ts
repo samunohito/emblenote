@@ -5,7 +5,7 @@ import type { Post, Site } from './types.js'
 export function feed(site: Site, posts: Post[]) {
   const title = escapeHtml(site.title)
   const blogUrl = escapeHtml(site.siteUrl + site.basePath)
-  const items = posts.filter((post) => !post.draft && !post.scheduled).map((post) => feedItem(blogUrl, post))
+  const items = posts.filter((post) => post.status === 'published').map((post) => feedItem(blogUrl, post))
 
   return [
     '<?xml version="1.0" encoding="UTF-8"?>',
@@ -25,7 +25,7 @@ function feedItem(blogUrl: string, post: Post) {
     `<link>${blogUrl}/${post.slug}</link>`,
     `<guid isPermaLink="false">${escapeHtml(post.id)}</guid>`,
     `<description>${escapeHtml(post.description)}</description>`,
-    `<pubDate>${new Date(post.time).toUTCString()}</pubDate>`,
+    `<pubDate>${new Date(post.publishedAt).toUTCString()}</pubDate>`,
     '</item>',
   ].join('')
 }

@@ -18,7 +18,7 @@ AGENTS.md の約束を満たす案だけを候補にする。未公開の情報�
    | 静的配信 | | | | |
    | Worker | | | | |
 
-3. **拡張点**: 新しい仕組みを作る前に、`Slot`（`src/react/slot.tsx`）、`classNames`、`labels`、`BlogOptions` で足りるか確かめる。画面部品を足すなら、`BlogProvider` で画面を自作する利用者にどう提供するかも決める。
+3. **拡張点**: 新しい仕組みを作る前に、`Slot`（`src/react/view.tsx`）、`classNames`、`labels`、`BlogOptions` で足りるか確かめる。画面部品を足すなら、`BlogProvider` で画面を自作する利用者にどう提供するかも決める。
 4. **互換性**: 利用者が書く型（`BlogOptions`、`BlogProps`）に必須項目を足す変更も、利用者が受け取る型（`Post`、`Article`、`Schedule`）の項目を削る・省略可能にする変更も、破壊的変更になる。`Post` と `Schedule` は公開関数の引数でもあるため、必須項目を足す変更も同じ扱いにする。JSONの形とURLも公開契約に含める。破壊的変更を含む案では、版の上げ方も依頼者に確認する（リリース方針はまだ決まっていない）。
 
 ## 事実の確認

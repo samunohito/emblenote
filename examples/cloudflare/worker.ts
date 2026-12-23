@@ -1,6 +1,5 @@
 import type { Fetcher } from '@cloudflare/workers-types'
-import { createBlogHandler } from '@samunohito/vite-blog/cloudflare'
-import type { Schedule } from '@samunohito/vite-blog/core'
+import { createBlogHandler, type Schedule } from '@samunohito/vite-blog/cloudflare'
 import schedule from './.vite-blog/schedule.json'
 
 const handle = createBlogHandler(schedule as Schedule)
