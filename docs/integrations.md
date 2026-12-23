@@ -4,6 +4,14 @@
 
 Viteの blog オプションに `cloudflare: true` を追加します。生成された `.vite-blog/schedule.json` をWorkerにだけバンドルします。ディレクトリをGitの除外設定に加え、静的配信には dist だけを使用してください。
 
+Tailwind 4を使う場合は、原稿のフォルダに加えて次の2つも走査から除外してください。`.wrangler` には、wrangler dev の実行中に予約記事を含むWorkerが置かれます。どちらも走査の対象に残っていると、ビルド時に予約記事の内容がCSSに出力されます。パスはCSSファイルからの相対パスなので、CSSが `src/` にある場合は `../` で始めます。
+
+```css
+@source not './posts';
+@source not './.vite-blog';
+@source not './.wrangler';
+```
+
 ```ts
 import { createBlogHandler } from '@samunohito/vite-blog/cloudflare'
 import type { Schedule } from '@samunohito/vite-blog/core'

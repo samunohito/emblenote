@@ -80,6 +80,13 @@ tags: [React, Vite]
 
 標準CSSは任意です。インポートを省けばアプリのCSSだけで描画できます。標準CSSでは `--vb-accent` と `--vb-border` を上書きできます。
 
+Tailwind 4は原稿のMarkdownも走査します。そのままでは、下書きや予約記事のコード例に書いたクラス名や画像のパスが配信用のCSSに出力されるため、原稿のフォルダを除外してください。パスはCSSファイルからの相対パスです。
+
+```css
+@import 'tailwindcss';
+@source not './posts';
+```
+
 ```tsx
 <Blog
   headingLevel={2}

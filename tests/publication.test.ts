@@ -1,5 +1,6 @@
-import { readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readdir, readFile, symlink } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import tailwind from '@tailwindcss/vite'
 import { build } from 'vite'
 import { expect, test } from 'vitest'
 import { createBlogHandler } from '../src/cloudflare/index.js'
@@ -48,6 +49,28 @@ test.each([{ cloudflare: false }, { cloudflare: true }])(
     expect(await readDist('blog/2026-01-01-live/index.html')).toContain('og:title')
   },
 )
+
+// Tailwindは原稿も走査するため、プラグイン単独のビルドでは混入を検出できない。
+test('Tailwindを使うサンプルのCSSで、未公開の記事のクラス名を出力しない', async () => {
+  const { root, write } = await createTempDir()
+  await symlink(resolve('node_modules'), join(root, 'node_modules'))
+  await write('app.css', await readFile('examples/custom-ui/app.css', 'utf8'))
+  await write('main.js', "import './app.css'\ndocument.body.className = 'bg-[url(/host.png)]'")
+  await write('index.html', '<html><head></head><body><script type="module" src="/main.js"></script></body></html>')
+  await write('posts/drafts/2026-02-01-hidden.md', '# 下書き\n\n`bg-[url(/draft-secret.png)]`')
+  await write(
+    'posts/2026-02-01-timed.md',
+    '---\npublishedAt: 2099-02-01 12:00\n---\n# 予約\n\n`bg-[url(/scheduled-secret.png)]`',
+  )
+  await build({ root, configFile: false, logLevel: 'silent', plugins: [tailwind(), blog()] })
+
+  const assets = await readdir(join(root, 'dist/assets'))
+  const styles = await Promise.all(
+    assets.filter((name) => name.endsWith('.css')).map((name) => readFile(join(root, 'dist/assets', name), 'utf8')),
+  )
+  expect(styles.join('')).toContain('host.png')
+  expect(styles.join('')).not.toMatch(/draft-secret|scheduled-secret/)
+})
 
 test('Workerは予約記事を公開時刻から配信する', async () => {
   const { root, readDist } = await buildSite({ cloudflare: true })
