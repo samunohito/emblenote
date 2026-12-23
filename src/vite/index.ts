@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
-import type { Plugin } from 'vite'
+import type { Plugin, ResolvedConfig } from 'vite'
 import type { Article, Site } from '../core/types.js'
 import { loadPosts } from '../markdown/load-posts.js'
 import { createBlogFiles } from './blog-files.js'
@@ -46,8 +46,7 @@ export function blog(options: BlogOptions = {}): Plugin {
     configResolved(config) {
       postsDir = resolve(config.root, options.directory ?? 'posts')
       privateDir = resolve(config.root, PRIVATE_DIR)
-      const publicDirs = [resolve(config.root, config.build.outDir), config.publicDir].filter(Boolean)
-      assertOutside(publicDirs, [postsDir, privateDir])
+      assertSafeDirs(getOutputDirs(config), config.publicDir, postsDir, privateDir)
     },
 
     configureServer(server) {
@@ -96,12 +95,27 @@ function resolveSite(options: BlogOptions): Site {
   }
 }
 
-function assertOutside(publicDirs: string[], secretDirs: string[]) {
-  for (const publicDir of publicDirs) {
-    for (const secretDir of secretDirs) {
-      if (secretDir === publicDir || secretDir.startsWith(publicDir + sep)) {
-        throw Error('Blog sources must be outside public assets')
-      }
+/** 全環境の出力先を絶対パスで返す。 */
+function getOutputDirs({ root, environments }: ResolvedConfig) {
+  return Object.values(environments).flatMap(({ build }) => {
+    const dirs = [build.rolldownOptions.output ?? []].flat().flatMap(({ dir }) => dir ?? [])
+    // output.dir の相対パスは、空にする場所はルート、書き込む場所は実行したフォルダが基準になる。
+    return [resolve(root, build.outDir), ...dirs.flatMap((dir) => [resolve(root, dir), resolve(dir)])]
+  })
+}
+
+function assertSafeDirs(outputDirs: string[], publicDir: string, postsDir: string, privateDir: string) {
+  for (const dir of publicDir ? [...outputDirs, publicDir] : outputDirs) {
+    if (contains(dir, postsDir) || contains(dir, privateDir)) {
+      throw Error('Blog sources must be outside public assets')
     }
   }
+  // Viteはビルドの前に出力先を空にするため、配下に出力すると原稿が消える。
+  for (const dir of outputDirs) {
+    if (contains(postsDir, dir)) throw Error(`Build output must be outside blog sources: ${dir}`)
+  }
+}
+
+function contains(parent: string, child: string) {
+  return child === parent || child.startsWith(parent + sep)
 }

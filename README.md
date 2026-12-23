@@ -108,7 +108,7 @@ Markdownのタグのほか、Article、ArticleHeader、ArticleTitle、ArticleFoo
 
 ## 配信
 
-`vite build` はホストの index.html を元にブログ専用のHTMLを生成します。サイト直下での配信を想定し、各パスの index.html が優先されるように設定してください。SNS用メタデータはHTMLに含まれ、本文にはJavaScriptが必要です。RSSは `/blog/feed.xml` です。静的配信では予約日時以降に再ビルド・再配信してください。
+`vite build` はホストの index.html を元にブログ専用のHTMLを生成します。出力先が原稿のフォルダと重なる設定は、原稿が消えるのを防ぐためエラーになります。サイト直下での配信を想定し、各パスの index.html が優先されるように設定してください。SNS用メタデータはHTMLに含まれ、本文にはJavaScriptが必要です。RSSは `/blog/feed.xml` です。静的配信では予約日時以降に再ビルド・再配信してください。
 
 [予約公開・メディア・コメント・解析の連携例](docs/integrations.md)
 
