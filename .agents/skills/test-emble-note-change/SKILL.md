@@ -1,5 +1,5 @@
 ---
-name: test-emblenote-change
+name: test-emble-note-change
 description: Emblenote のテストを追加・修正するとき、または落ちたテストを調べるときに使う。tests/ の Vitest、e2e/ の Playwright、予約公開の時刻境界、未公開記事の混入検査、外部サービスのURL解決、Worker の実ランタイム確認が対象。
 ---
 
@@ -26,7 +26,7 @@ description: Emblenote のテストを追加・修正するとき、または落
 2. 同じ出力に公開記事の内容が含まれることも確かめる。空の出力で通るのを防ぐ。
 3. 中身だけでなくファイル名も調べる。画像のように中身から検出できない出力がある。
 4. Worker の応答は、公開時刻の1ミリ秒前、ちょうど、1ミリ秒後で確かめる。公開前の応答には、増やした項目の目印も含まれないこと、公開後には、載るべき応答に含まれることを調べる。題名だけを見ると、本文や新しい項目だけが漏れても通る。
-5. 下書きと予約記事の目印は別の文字列にする。下書きの目印が、`.emblenote/schedule.json` にも、公開前後のどの Worker の応答にも含まれないことを確かめる。件数だけでは、下書きの題名がほかの項目に混ざっても通る。新しい一時ディレクトリで `cloudflare` を使わずにビルドし、`schedule.json` が作られないことも確かめる。
+5. 下書きと予約記事の目印は別の文字列にする。下書きの目印が、`.emble-note/schedule.json` にも、公開前後のどの Worker の応答にも含まれないことを確かめる。件数だけでは、下書きの題名がほかの項目に混ざっても通る。新しい一時ディレクトリで `cloudflare` を使わずにビルドし、`schedule.json` が作られないことも確かめる。
 
 これらの条件を緩めないと通らないときは、作業を止めて確認する。
 
@@ -40,7 +40,7 @@ description: Emblenote のテストを追加・修正するとき、または落
 - DOM が要るファイルだけ、先頭に `// @vitest-environment jsdom` を書く。
 - `findBy*` と `waitFor` は Vitest の偽タイマーを検出できず、止まることがある。画面のテストでは実際のタイマーを使う。
 - Playwright の `page.clock` はブラウザの時刻しか変えない。Worker やビルドでの公開判定には効かない。
-- Worker を実際のランタイムで確かめる方法は [workers.md](../implement-emblenote-change/references/workers.md) にある。
+- Worker を実際のランタイムで確かめる方法は [workers.md](../implement-emble-note-change/references/workers.md) にある。
 - 夏時間の終わりに2回現れる時刻は、解釈がタイムゾーンで異なる（New York は1回目、Berlin は2回目）。現在の結果を正解として固定せず、仕様を確認する。
 - e2e の失敗を調べるには、`pnpm e2e --trace on` で記録を取り（ビルドも行われる）、`pnpm exec playwright trace` の `open`、`actions`、`errors` などで読む。使えるコマンドは `--help` で確かめる。
 

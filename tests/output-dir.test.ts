@@ -49,7 +49,7 @@ test.each<[string, (root: string) => InlineConfig]>([
     '入れ子の output の途中が、原稿の親へのリンク',
     (root) => withOutput([{ dir: join(root, 'dist') }, { dir: join(root, 'dist/link/sub') }]),
   ],
-  ['output.dir が予約データのフォルダ', (root) => withOutput({ dir: join(root, '.emblenote') })],
+  ['output.dir が予約データのフォルダ', (root) => withOutput({ dir: join(root, '.emble-note') })],
   [
     'rollupOptions の output.dir',
     (root) => ({ build: { rollupOptions: { output: { dir: join(root, 'posts/drafts') } } } }),
@@ -104,15 +104,15 @@ test('予約データが public の中のファイルとハードリンクなら
   const { root, run } = await setup()
   await run({})
   await mkdir(join(root, 'public'))
-  await hardLink(join(root, '.emblenote/schedule.json'), join(root, 'public/note.txt'))
+  await hardLink(join(root, '.emble-note/schedule.json'), join(root, 'public/note.txt'))
   await expect(run({})).rejects.toThrow(/must not be a link/)
 })
 
 test('予約データが原稿とハードリンクなら、原稿を上書きせずに中断する', async () => {
   const { root, run } = await setup()
   const draft = join(root, 'posts/drafts/2026-02-01-hidden.md')
-  await mkdir(join(root, '.emblenote'))
-  await hardLink(draft, join(root, '.emblenote/schedule.json'))
+  await mkdir(join(root, '.emble-note'))
+  await hardLink(draft, join(root, '.emble-note/schedule.json'))
   await expect(run({})).rejects.toThrow(/must not be a link/)
   expect(await readFile(draft, 'utf8')).toBe('# title')
 })
@@ -131,11 +131,11 @@ test('ビルドの途中で public に置かれたリンクも、コピーされ
 
 test('ビルドの途中で予約データの保存先がリンクになっても、書き込まずに中断する', async () => {
   const { root, run } = await setup()
-  await mkdir(join(root, '.emblenote'))
+  await mkdir(join(root, '.emble-note'))
   await mkdir(join(root, 'dist'))
   const linker: Plugin = {
     name: 'linker',
-    generateBundle: () => symlink(join(root, 'dist/plan.json'), join(root, '.emblenote/schedule.json')),
+    generateBundle: () => symlink(join(root, 'dist/plan.json'), join(root, '.emble-note/schedule.json')),
   }
   await expect(run({}, linker)).rejects.toThrow(/must not be a link/)
   expect(await readdir(join(root, 'dist'))).not.toContain('plan.json')
@@ -182,10 +182,10 @@ test('原稿と関係のないリンクは、循環していても public に置
 
 // ビルド中に出力先のリンクが作り直されると書き込み先が変わるため、リンク先によらず拒否する。
 test.each([
-  ['.emblenote', 'dist'],
-  ['.emblenote', 'dist/missing'],
-  ['.emblenote', 'elsewhere'],
-  ['.emblenote/schedule.json', 'dist/plan.json'],
+  ['.emble-note', 'dist'],
+  ['.emble-note', 'dist/missing'],
+  ['.emble-note', 'elsewhere'],
+  ['.emble-note/schedule.json', 'dist/plan.json'],
 ])('予約データの保存先 %s がリンクなら中断する（%s へのリンク）', async (link, target) => {
   const { root, run } = await setup()
   await mkdir(join(root, 'dist'))
@@ -198,7 +198,7 @@ test.each([
 test('予約データのファイルのアクセス権を、再ビルドしても保つ', async () => {
   const { root, run } = await setup()
   await run({})
-  const file = join(root, '.emblenote/schedule.json')
+  const file = join(root, '.emble-note/schedule.json')
   await chmod(file, 0o600)
   await run({})
   expect((await stat(file)).mode & 0o777).toBe(0o600)
@@ -241,7 +241,7 @@ test.each<[string, InlineConfig]>([
 
 test.each([
   ['下書きのフォルダへのシンボリックリンク', symlink, 'posts/drafts'],
-  ['予約データへのシンボリックリンク', symlink, '.emblenote/schedule.json'],
+  ['予約データへのシンボリックリンク', symlink, '.emble-note/schedule.json'],
   ['下書きのハードリンク', hardLink, 'posts/drafts/2026-02-01-hidden.md'],
 ])('preview は、配信するフォルダの中に%sがあれば中断する', async (_, link, target) => {
   const { root, run } = await setup()
@@ -251,7 +251,7 @@ test.each([
   await expect(start()).rejects.toThrow(/must be outside/)
 })
 
-test.each(['posts', '.emblenote'])('preview でも、%s を配信する設定は拒否する', async (outDir) => {
+test.each(['posts', '.emble-note'])('preview でも、%s を配信する設定は拒否する', async (outDir) => {
   const { root } = await setup()
   const config: InlineConfig = { root, build: { outDir }, configFile: false, logLevel: 'silent', plugins: [blog()] }
   const start = async () => (await preview(config)).close()

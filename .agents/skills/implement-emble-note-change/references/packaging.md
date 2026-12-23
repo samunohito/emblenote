@@ -4,7 +4,7 @@
 
 - **CI の pnpm**: 現状、`ci.yml` は `pnpm/action-setup@v4` を使うが、pnpm 12 への対応は v6.1.0 から。CI を変えるときは、この組み合わせも伝える。追加・更新する Action はコミットSHAで固定し、版をコメントに書く。触らない Action は報告にとどめる。
 - **配布物の検査**: 作業ツリーではなく、`pnpm pack` で作った tgz を調べる。`attw` を使うなら `--profile esm-only` を付け、`./style.css` を除外する。`attw --pack` は pnpm では使わない。
-- **初公開の前に決めること**: 現状、`repository`、`keywords`（`vite-plugin`）、`engines`、`publishConfig.access` がない。npm の Trusted Publishing は、パッケージが npm に存在しないと設定できないので、初回の公開方法は別に決める。公開時には、`repository.url` が公開元の GitHub リポジトリと正確に一致している必要がある。不一致でも設定は通り、公開で初めて失敗する。公開は CI と別のワークフローに分け、`id-token: write` をそのジョブだけに付ける。
+- **初公開の前に決めること**: 現状、`keywords`（`vite-plugin`）、`engines`、`publishConfig.access` がない。npm の Trusted Publishing は、パッケージが npm に存在しないと設定できないので、初回の公開方法は別に決める。公開時には、`repository.url` が公開元の GitHub リポジトリと正確に一致している必要がある。不一致でも設定は通り、公開で初めて失敗する。公開は CI と別のワークフローに分け、`id-token: write` をそのジョブだけに付ける。
 - **任意の依存**: `@napi-rs/canvas` とフォントは任意なので、`src/og` は動的 import のまま保ち、その型を他の入口の公開型に出さない。このリポジトリには両方が入っているため、ここで動いても利用者の環境で動く証拠にはならない。
 - **pnpm の既定の制限**: pnpm 12 は、未許可のインストールスクリプトを既定で実行しない。公開から1日未満の版も既定で避けるが、指定範囲にほかの版がなければ導入するため、版を固定するときや範囲が狭いときは公開日時を確かめる。このとき `pnpm-workspace.yaml` の `minimumReleaseAgeExclude` に例外が自動で書き込まれることがあるので、差分に残さない。急ぐ場合も、これらの制限を緩めない。設定は `pnpm-workspace.yaml` に書く。
 - **依存の追加と更新**: `allowBuilds` の許可は版を限定していないため、`esbuild` と `workerd` は、間接依存として入った別の版でもインストールスクリプトが自動で実行される。次の順に進め、手順3が済むまでは `pnpm run` と `pnpm exec` も使わない（自動でインストールされる）。

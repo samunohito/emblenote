@@ -1,4 +1,4 @@
-import { blog } from '@samunohito/emblenote/vite'
+import { blog } from '@samunohito/emble-note/vite'
 import tailwind from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'

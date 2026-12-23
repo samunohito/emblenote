@@ -1,6 +1,6 @@
 import type { Fetcher } from '@cloudflare/workers-types'
-import { createBlogHandler, type Schedule } from '@samunohito/emblenote/cloudflare'
-import schedule from './.emblenote/schedule.json'
+import { createBlogHandler, type Schedule } from '@samunohito/emble-note/cloudflare'
+import schedule from './.emble-note/schedule.json'
 
 const handle = createBlogHandler(schedule as Schedule)
 

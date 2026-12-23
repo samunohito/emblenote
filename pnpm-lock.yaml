@@ -254,19 +254,19 @@ importers:
 
   examples/cloudflare:
     dependencies:
-      '@samunohito/emblenote':
+      '@samunohito/emble-note':
         specifier: workspace:*
         version: link:../..
 
   examples/custom-ui:
     dependencies:
-      '@samunohito/emblenote':
+      '@samunohito/emble-note':
         specifier: workspace:*
         version: link:../..
 
   examples/minimal:
     dependencies:
-      '@samunohito/emblenote':
+      '@samunohito/emble-note':
         specifier: workspace:*
         version: link:../..
 

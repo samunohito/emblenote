@@ -1,6 +1,6 @@
 node_modules/
 dist/
-.emblenote/
+.emble-note/
 .wrangler/
 test-results/
 playwright-report/

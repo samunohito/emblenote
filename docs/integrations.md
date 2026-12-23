@@ -2,19 +2,19 @@
 
 ## Cloudflare Workers
 
-Viteの blog オプションに `cloudflare: true` を追加します。生成された `.emblenote/schedule.json` をWorkerにだけバンドルします。ディレクトリをGitの除外設定に加え、静的配信には dist だけを使用してください。`build.rolldownOptions.output` に複数の出力を指定する場合は、スクリプトのファイル名などをそろえてください。予約記事のHTMLが出力ごとに異なると、ビルドはエラーになります。
+Viteの blog オプションに `cloudflare: true` を追加します。生成された `.emble-note/schedule.json` をWorkerにだけバンドルします。ディレクトリをGitの除外設定に加え、静的配信には dist だけを使用してください。`build.rolldownOptions.output` に複数の出力を指定する場合は、スクリプトのファイル名などをそろえてください。予約記事のHTMLが出力ごとに異なると、ビルドはエラーになります。
 
 Tailwind 4を使う場合は、原稿のフォルダに加えて次の2つも走査から除外してください。`.wrangler` には、wrangler dev の実行中に予約記事を含むWorkerが置かれます。どちらも走査の対象に残っていると、ビルド時に予約記事の内容がCSSに出力されます。パスはCSSファイルからの相対パスなので、CSSが `src/` にある場合は `../` で始めます。原稿をシンボリックリンクやハードリンクで置いている場合は、リンク元のパスも除外してください。出力先の `dist` を `.gitignore` に含めていない場合は、`dist` も除外してください。前回のビルドに含まれていた記事を下書きに戻しても、その内容がCSSに残ります。
 
 ```css
 @source not './posts';
-@source not './.emblenote';
+@source not './.emble-note';
 @source not './.wrangler';
 ```
 
 ```ts
-import { createBlogHandler, type Schedule } from '@samunohito/emblenote/cloudflare'
-import schedule from './.emblenote/schedule.json'
+import { createBlogHandler, type Schedule } from '@samunohito/emble-note/cloudflare'
+import schedule from './.emble-note/schedule.json'
 
 const blog = createBlogHandler(schedule as Schedule)
 export default {
@@ -41,7 +41,7 @@ cd examples/cloudflare
 pnpm exec wrangler dev --local
 ```
 
-リクエストごとに記事の公開時刻を確認します。開いている一覧は再読み込みすると更新されます。予約の変更や取り消しには再デプロイが必要です。`cloudflare: true` をやめるときは、`.emblenote/schedule.json` を削除し、Workerからの読み込みも外してください。残っていると、取り消した予約記事が元の時刻に公開されます。予約記事と自動生成画像がWorkerの容量に含まれるので、大量予約の際は wrangler deploy --dry-run で確認してください。公開リポジトリの原稿、public 配下の画像、外部URLの画像は非公開にできません。
+リクエストごとに記事の公開時刻を確認します。開いている一覧は再読み込みすると更新されます。予約の変更や取り消しには再デプロイが必要です。`cloudflare: true` をやめるときは、`.emble-note/schedule.json` を削除し、Workerからの読み込みも外してください。残っていると、取り消した予約記事が元の時刻に公開されます。予約記事と自動生成画像がWorkerの容量に含まれるので、大量予約の際は wrangler deploy --dry-run で確認してください。公開リポジトリの原稿、public 配下の画像、外部URLの画像は非公開にできません。
 
 ## OGP画像とメディア
 
@@ -55,7 +55,7 @@ Giscusを使う場合の例です。利用者側で @giscus/react を追加し�
 
 ```tsx
 import Giscus from '@giscus/react'
-import { Blog, type BlogComponents } from '@samunohito/emblenote/react'
+import { Blog, type BlogComponents } from '@samunohito/emble-note/react'
 
 const components: BlogComponents = {
   ArticleFooter: ({ post, children }) => (

@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@samunohito/emblenote": "workspace:*"
+    "@samunohito/emble-note": "workspace:*"
   }
 }

@@ -1,4 +1,4 @@
-import { Blog, type BlogComponents, type MarkdownOptions } from '@samunohito/emblenote/react'
+import { Blog, type BlogComponents, type MarkdownOptions } from '@samunohito/emble-note/react'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './app.css'
