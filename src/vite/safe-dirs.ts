@@ -7,11 +7,11 @@ import { DRAFTS, isMarkdownFile } from '../markdown/load-posts.js'
 // Viteはシンボリックリンクをたどって読み書きするため、書かれたパスと実体の両方で調べる。
 
 /** 出力先と予約データの保存先を調べる。 */
-export function assertSafeOutput(config: ResolvedConfig, postsDir: string, scheduleFile: string) {
-  const privateDir = dirname(scheduleFile)
+export function assertSafeOutput(config: ResolvedConfig, postsDir: string, scheduleFiles: string[]) {
+  const privateDirs = scheduleFiles.map((file) => dirname(file))
   // リンクだと、書き込んだ予約記事が公開されたり、原稿が上書きされたりする。
   // シンボリックリンクの行き先はビルド中にも変わるため、どこを指していても拒否する。
-  for (const path of [privateDir, scheduleFile]) {
+  for (const path of [...privateDirs, ...scheduleFiles]) {
     const stats = lstatSync(path, { throwIfNoEntry: false })
     if (stats?.isSymbolicLink() || (stats?.isFile() && stats.nlink > 1)) {
       throw Error(`Schedule data must not be a link: ${path}`)
@@ -20,7 +20,7 @@ export function assertSafeOutput(config: ResolvedConfig, postsDir: string, sched
 
   // Viteはビルドの前に出力先を空にするため、重なると原稿が消える。
   const { articleDirs, articleFiles } = getArticlePaths(postsDir)
-  const sources = [...articleDirs, privateDir, ...articleFiles].flatMap(withRealPath)
+  const sources = [...articleDirs, ...privateDirs, ...articleFiles].flatMap(withRealPath)
   const parents = articleDirs.flatMap(withRealPath)
   for (const dir of getOutputDirs(config)) {
     const isSafe = withRealPath(dir).every(
@@ -34,11 +34,11 @@ export function assertSafeOutput(config: ResolvedConfig, postsDir: string, sched
  * publicDir のように、リンク先も含めてそのまま公開されるフォルダを調べる。
  * 原稿のフォルダの中でも、下書き以外なら置いてよい。
  */
-export function assertSafePublic(publicDir: string, postsDir: string, scheduleFile: string) {
+export function assertSafePublic(publicDir: string, postsDir: string, scheduleFiles: string[]) {
   const { articleDirs, draftsDir, articleFiles } = getArticlePaths(postsDir)
-  const privateDir = dirname(scheduleFile)
-  const sourceDirs = [...articleDirs, privateDir].flatMap(withRealPath)
-  const secretDirs = [draftsDir, privateDir].flatMap(withRealPath)
+  const privateDirs = scheduleFiles.map((file) => dirname(file))
+  const sourceDirs = [...articleDirs, ...privateDirs].flatMap(withRealPath)
+  const secretDirs = [draftsDir, ...privateDirs].flatMap(withRealPath)
   const articleFileIds = new Set(articleFiles.map(getFileId))
   for (const publicPath of walk(publicDir)) {
     const isSafe = withRealPath(publicPath).every(

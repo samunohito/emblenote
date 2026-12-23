@@ -26,7 +26,7 @@
 
 - 本文だけでなく、題名、タグ、スラッグ、日付、件数、OGP画像、ファイル名も対象になる。推測しにくい名前を付けても、暗号化しても、置かない。
 - このプラグインを通らずに `dist` へ入る経路もある。`public/` のファイル（記事の画像など）は、未公開記事のものでも Vite がそのままコピーする（`docs/integrations.md` に記載済みの制約）。Tailwind 4 は原稿も走査するため、未公開記事に書かれたクラス名が生成CSSに残る（対処は `implement-emble-note-change` の `references/react-ui.md`）。
-- 予約記事は、`cloudflare: true` のときだけ `.emble-note/schedule.json` に書き、Worker だけが読む。それ以外のビルドでは、どこにも書き出さない。下書きは `schedule.json` にも入れない。
+- 予約記事は、`cloudflare: true` のときだけ `.emble-note/schedule.json`（旧フォルダ `.emblenote/` だけがあればその中）に書き、Worker だけが読む。それ以外のビルドでは、どこにも書き出さない。下書きは `schedule.json` にも入れない。
 - 開発サーバーが一覧・検索・記事ページに下書きと予約記事を出すのは仕様なので、除外しない。RSS だけは、開発時も公開済みの記事に限る（`src/core/feed.ts` で除外）。
 
 ## 離れた場所をそろえる

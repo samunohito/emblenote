@@ -43,6 +43,18 @@ pnpm exec wrangler dev --local
 
 リクエストごとに記事の公開時刻を確認します。開いている一覧は再読み込みすると更新されます。予約の変更や取り消しには再デプロイが必要です。`cloudflare: true` をやめるときは、`.emble-note/schedule.json` を削除し、Workerからの読み込みも外してください。残っていると、取り消した予約記事が元の時刻に公開されます。予約記事と自動生成画像がWorkerの容量に含まれるので、大量予約の際は wrangler deploy --dry-run で確認してください。公開リポジトリの原稿、public 配下の画像、外部URLの画像は非公開にできません。
 
+### 旧フォルダ .emblenote を使っている場合
+
+`.emblenote/` だけがあるプロジェクトでは、予約データを引き続き `.emblenote/schedule.json` に書き出します。`.emble-note/` もあれば、そちらを優先します。CIのように毎回新しく取得した環境では、どちらのフォルダもないため `.emble-note/` に書き出します。旧フォルダを使い続けるなら、ビルドの前に `mkdir -p .emblenote` を実行してください。
+
+`.emble-note/` に移行するときは、次の順に進めます。
+
+1. `.gitignore` とTailwindの `@source not` に `.emble-note` を加える
+2. Workerの読み込み先を `./.emble-note/schedule.json` に変える
+3. `.emblenote/` を削除してビルドし、デプロイする
+
+`.emblenote/` を残したまま `.emble-note/` に書き出すと、古いデータは更新されません。Workerが古いほうを読み込んでいると、取り消した予約記事が元の時刻に公開されるため、ビルド時に警告します。移行が済むまでは、除外設定に両方のフォルダを書いてください。
+
 ## OGP画像とメディア
 
 `pnpm add -D @napi-rs/canvas @expo-google-fonts/noto-sans-jp` の後、Vite側で `ogImage: true` を指定すると image 未指定の記事に日本語対応の1200×630画像を生成します。
