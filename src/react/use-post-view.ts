@@ -9,8 +9,8 @@ export function usePostView(post: Article | undefined, onPostView?: (post: Artic
   const notifiedPost = useRef<Article>(undefined)
 
   useEffect(() => {
-    if (post?.status !== 'published' || notifiedPost.current === post) return
+    if (!onPostView || post?.status !== 'published' || notifiedPost.current === post) return
     notifiedPost.current = post
-    onPostView?.(post)
+    onPostView(post)
   }, [post, onPostView])
 }

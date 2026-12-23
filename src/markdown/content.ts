@@ -1,6 +1,7 @@
 import type { RootContent } from 'mdast'
 import { toString } from 'mdast-util-to-string'
 import type { ArticleHeading } from '../core/types.js'
+import { parser } from './parser.js'
 
 const EXCERPT_LENGTH = 120
 const BARE_URL = /^https?:\/\/\S+$/
@@ -8,8 +9,10 @@ const BARE_URL = /^https?:\/\/\S+$/
 /** 先頭行の「# タイトル」と本文を分ける。 */
 export function splitTitle(content: string) {
   const [firstLine, ...bodyLines] = content.split('\n')
+  const heading = parser.parse(firstLine).children[0]
   return {
-    title: /^# +(.+)/.exec(firstLine)?.[1].trim(),
+    title:
+      heading?.type === 'heading' && heading.depth === 1 ? toString(heading, { includeHtml: false }).trim() : undefined,
     body: bodyLines.join('\n'),
   }
 }

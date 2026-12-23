@@ -68,9 +68,9 @@ async function parseArticle(
   const { title, body } = splitTitle(content)
   if (!date || !title) throw Error('Expected YYYY-MM-DD-slug.md and # title')
 
-  // publishedAt があっても、ファイル名の日付が実在するかはここで検証する。
-  const midnight = parseTimestamp(`${date} 00:00`, timeZone)
-  const publishedAt = meta.publishedAt == null ? midnight : parseTimestamp(meta.publishedAt, timeZone)
+  // 夏時間で現地の午前0時が存在しない日でも、日付自体は有効。
+  if (meta.publishedAt != null) parseTimestamp(`${date} 00:00Z`, timeZone)
+  const publishedAt = parseTimestamp(meta.publishedAt ?? `${date} 00:00`, timeZone)
   // ファイル名の日付だけでは予約とみなさない。
   const isScheduled = meta.publishedAt != null && publishedAt > now
   const status = isDraft ? 'draft' : isScheduled ? 'scheduled' : 'published'

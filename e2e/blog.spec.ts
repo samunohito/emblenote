@@ -75,3 +75,13 @@ test.describe('Cloudflare Worker', () => {
     })
   }
 })
+
+test('標準UIでキーボード操作すると記事タイトルへ移り、戻ると元のリンクに復帰する', async ({ page }) => {
+  await page.goto(`${servers.minimal.url}/blog`)
+  const link = page.getByRole('link', { name: /最初の記事/ })
+  await link.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.locator('article h1')).toBeFocused()
+  await page.goBack()
+  await expect(link).toBeFocused()
+})

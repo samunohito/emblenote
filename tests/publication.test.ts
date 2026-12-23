@@ -530,3 +530,43 @@ function pngSize(data: ArrayBuffer) {
   const png = Buffer.from(data)
   return [png.readUInt32BE(16), png.readUInt32BE(20)]
 }
+
+test('ブログ用HTMLでは head の共有情報だけを置換し、スクリプトとSVGを保つ', async () => {
+  const script = '<script>const text = "<title>keep</title>"</script>'
+  const svg = '<svg><title>Icon</title></svg>'
+  const html = `<html><head><title>Host</title>${script}
+    <meta name="twitter:title" content="Host title">
+    <meta name="twitter:description" content="Host description">
+    <meta name="twitter:image" content="host.png">
+    <meta name="twitter:site" content="@example">
+    </head><body>${svg}</body></html>`
+  const { readDist } = await buildSite({ cloudflare: false, files: { 'index.html': html } })
+  const page = await readDist(`blog/${LIVE_SLUG}/index.html`)
+  expect(page).toContain('<title>A &amp; B | Blog</title>')
+  expect(page).not.toMatch(/Host|host\.png/)
+  expect(page).toContain('@example')
+  expect(page).toContain(script)
+  expect(page).toContain(svg)
+})
+
+test('SSRビルドにはブログのHTMLや予約データを出力しない', async () => {
+  const root = await createSite()
+  await writeFile(join(root, 'server.js'), 'export const render = () => "app"')
+  await build({
+    root,
+    configFile: false,
+    logLevel: 'silent',
+    plugins: [blog({ cloudflare: true })],
+    build: { ssr: 'server.js' },
+  })
+  expect(await readdir(join(root, 'dist'))).toEqual(['server.mjs'])
+  expect(await readdir(root)).not.toContain('.emblenote')
+})
+
+test('headの閉じタグ直後にメタデータがあってもHTMLを重複させない', async () => {
+  const html = '<html><head><title>Host</title></head><meta property="og:title" content="Host"><body>Body</body></html>'
+  const { readDist } = await buildSite({ cloudflare: false, files: { 'index.html': html } })
+  const page = await readDist('blog/index.html')
+  expect(page.match(/<\/head>/g)).toHaveLength(1)
+  expect(page).not.toContain('Host')
+})

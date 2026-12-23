@@ -1,6 +1,6 @@
 export type { Article, Post } from '../core/types.js'
 export { Blog, type BlogProps } from './blog.js'
 export { BlogProvider, type BlogProviderProps, useBlog, useBlogList, useBlogPost } from './blog-provider.js'
-export type { MarkdownOptions } from './markdown-body.js'
+export { ArticleBody, type ArticleBodyProps, type MarkdownOptions } from './markdown-body.js'
 export type { BlogRouter } from './use-route.js'
 export type { BlogClassNames, BlogComponents } from './view.js'

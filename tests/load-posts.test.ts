@@ -85,3 +85,22 @@ test.each([
   await write('2026-06-01-b.md', `---\n${frontMatter}\n---\n# Article`)
   await expect(loadPosts(root, options)).rejects.toThrow(message)
 })
+
+test('題名から装飾と末尾の # を除き、本文の行番号は保つ', async () => {
+  const { root, write } = await createTempDir()
+  await write('2026-01-01-title.md', '# **重要** [変更](https://example.com) と `#` #\n\n## 本文')
+  const [post] = await loadPosts(root, options)
+  expect(post.title).toBe('重要 変更 と #')
+  expect(post.headings[0].line).toBe(2)
+})
+
+test('午前0時がない日でも明示された公開日時を使い、ファイル名の日付は検証する', async () => {
+  const { root, write } = await createTempDir()
+  const source = '---\npublishedAt: 2018-11-04T12:00:00-02:00\n---\n# Title'
+  await write('2018-11-04-valid.md', source)
+  const settings = { ...options, now: Date.now(), timeZone: 'America/Sao_Paulo' }
+  const [post] = await loadPosts(root, settings)
+  expect(post.publishedAt).toBe(Date.parse('2018-11-04T14:00:00Z'))
+  await write('2018-02-30-invalid.md', source)
+  await expect(loadPosts(root, settings)).rejects.toThrow('Invalid date')
+})

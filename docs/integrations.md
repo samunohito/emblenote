@@ -93,4 +93,4 @@ const components: BlogComponents = {
 <Blog onPostView={post => window.gtag('event', 'blog_view', { article_id: post.id })} />
 ```
 
-下書き、予約中の記事、非アクティブタブでは通知しません。開発環境の公開済み記事を計測から除く場合はアプリ側で import.meta.env.PROD を確認してください。
+公開済みの記事を表示した後で `onPostView` を指定した場合も、その訪問について1回だけ通知します。下書き、予約中の記事、非アクティブタブでは通知しません。開発環境の公開済み記事を計測から除く場合はアプリ側で import.meta.env.PROD を確認してください。

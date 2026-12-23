@@ -73,13 +73,14 @@ function FilterButton({ name, value, current, onChange }: FilterButtonProps) {
 
 function ListContent() {
   const { labels } = useView()
-  const { loading, error, results } = useBlogList()
+  const { loading, error, results, isSearching, category, tag } = useBlogList()
   const isReady = !loading && !error
   return (
     <>
       {isReady && results.length > 0 && <PostList />}
       {/* 中身が変わったときに読み上げられるよう、伝えることがない間も要素を残す。 */}
       <div role="status">
+        {isReady && results.length > 0 && (isSearching || category || tag) && labels.resultCount(results.length)}
         {loading && <LoadingMessage />}
         {error && <ErrorMessage error={error} />}
         {isReady && !results.length && <Slot name="Empty">{labels.empty}</Slot>}

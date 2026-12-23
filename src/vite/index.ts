@@ -7,7 +7,7 @@ import type { Article, PostStatus, Site } from '../core/types.js'
 import { loadPosts } from '../markdown/load-posts.js'
 import { createBlogFiles } from './blog-files.js'
 import { createDevMiddleware, createPostCache } from './dev-server.js'
-import { injectMetadata } from './page-metadata.js'
+import { createPageRenderer } from './page-metadata.js'
 import { assertSafeOutput, assertSafePublic, getWatchPaths } from './safe-dirs.js'
 import { createSocialImages } from './social-images.js'
 
@@ -99,16 +99,19 @@ export function blog(options: BlogOptions = {}): Plugin {
       if (!context.server || isHostPage(context)) return html
       const slug = readSlug(basePath, (context.originalUrl ?? context.path).split('?')[0])
       if (slug === undefined) return html
-      if (slug === '') return injectMetadata(html, site)
+      const renderPage = createPageRenderer(html, site)
+      if (slug === '') return renderPage()
 
       const articles = await getPreviewArticles()
       const article = articles.find((article) => article.slug === slug)
-      return article ? injectMetadata(html, site, article, images.urlFor(article)) : html
+      return article ? renderPage(article, images.urlFor(article)) : html
     },
 
     generateBundle: {
       order: 'post',
       async handler(_, bundle) {
+        // 原稿と出力先の重なりはSSRでも検査し、ページの生成だけをクライアントに限定する。
+        if (this.environment.config.consumer !== 'client') return
         const entry = bundle['index.html']
         if (entry?.type !== 'asset' || typeof entry.source !== 'string') throw Error('emblenote requires index.html')
 

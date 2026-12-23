@@ -1,7 +1,7 @@
-import { type RefObject, useEffect } from 'react'
+import { type RefObject, useEffect, useLayoutEffect, useState } from 'react'
 import type { Article, Post } from '../core/types.js'
 import { useBlog, useBlogPost } from './blog-provider.js'
-import { MarkdownBody } from './markdown-body.js'
+import { ArticleContent } from './markdown-body.js'
 import { ErrorMessage, LoadingMessage, PostDate } from './parts.js'
 import { usePostView } from './use-post-view.js'
 import { Slot, useView } from './view.js'
@@ -15,7 +15,6 @@ export function ArticlePage({ root, onPostView }: ArticlePageProps) {
   const { post, error, stale } = useBlogPost()
   // 前回取得した記事は、変更されたり削除されたりしているかもしれないので、取得し直すまで通知しない。
   usePostView(stale ? undefined : post, onPostView)
-  useScrollToHash(root, post)
 
   if (error) {
     return (
@@ -29,18 +28,9 @@ export function ArticlePage({ root, onPostView }: ArticlePageProps) {
   return (
     <>
       <BackToList />
-      <ArticleView post={post} />
+      <ArticleView post={post} root={root} />
     </>
   )
-}
-
-/** 本文は後から描画されるため、URLのハッシュが指す見出しへ自前で移動する。 */
-function useScrollToHash(root: RefObject<HTMLElement | null>, post?: Article) {
-  useEffect(() => {
-    if (!post || !location.hash) return
-    const anchor = document.getElementById(location.hash.slice(1))
-    if (anchor && root.current?.contains(anchor)) anchor.scrollIntoView?.()
-  }, [post, root])
 }
 
 function BackToList() {
@@ -48,7 +38,42 @@ function BackToList() {
   return <a {...link()}>{useView().labels.list}</a>
 }
 
-function ArticleView({ post }: { post: Article }) {
+function useHeadingIds(root: RefObject<HTMLElement | null>, post: Article) {
+  const [ids, setIds] = useState<ReadonlyMap<string, string>>(() => new Map())
+  useLayoutEffect(() => {
+    const container = root.current
+    if (!post.headings.length || !container) return
+    // 既存のハッシュURLを保つため、ホストや別のブログと重複した見出しだけを変更する。
+    const taken = new Set(
+      Array.from(document.querySelectorAll('[id]'))
+        .filter((node) => !container.contains(node))
+        .map((node) => node.id),
+    )
+    const conflicts = post.headings.filter(({ id }) => taken.has(ids.get(id) ?? id))
+    if (!conflicts.length) return
+    // 同じ記事が同時に描画されても、各ブログが別々の候補を選ぶようにする。
+    const position = Array.from(document.querySelectorAll('.en-root')).indexOf(container)
+    const next = new Map(ids)
+    for (const { id } of conflicts) {
+      const base = `emblenote-${position + 1}-${id}`
+      let candidate = base
+      for (let i = 2; taken.has(candidate); i++) candidate = base + '-' + i
+      next.set(id, candidate)
+    }
+    setIds(next)
+  }, [post, root, ids])
+  return ids
+}
+
+function ArticleView({ post, root }: { post: Article; root: RefObject<HTMLElement | null> }) {
+  const ids = useHeadingIds(root, post)
+  // 本文の取得とIDの確定が済むまで、ブラウザはハッシュの指す見出しへ移動できない。
+  useEffect(() => {
+    if (!location.hash) return
+    const anchor = document.getElementById(location.hash.slice(1))
+    if (anchor && root.current?.contains(anchor)) anchor.scrollIntoView?.()
+  }, [post, root, ids])
+
   const { headingLevel, markdown } = useView()
   return (
     <Slot name="Article" as="article" post={post}>
@@ -58,20 +83,24 @@ function ArticleView({ post }: { post: Article }) {
           {post.title}
         </Slot>
       </Slot>
-      {post.headings.length > 0 && <TableOfContents post={post} />}
-      <MarkdownBody article={post} headingLevel={headingLevel} options={markdown} />
+      {post.headings.length > 0 && <TableOfContents post={post} ids={ids} />}
+      <ArticleContent article={post} headingLevel={headingLevel} options={markdown} ids={ids} />
       <ArticleFooter post={post} />
     </Slot>
   )
 }
 
-function TableOfContents({ post }: { post: Article }) {
+function TableOfContents({ post, ids }: { post: Article; ids: ReadonlyMap<string, string> }) {
+  // 差し替え部品でも post.headings から本文と一致するリンクを作れるようにする。
+  const headings = ids.size
+    ? post.headings.map((heading) => ({ ...heading, id: ids.get(heading.id) ?? heading.id }))
+    : post.headings
   const { labels } = useView()
   return (
-    <Slot name="TableOfContents" as="nav" aria-label={labels.toc} post={post}>
+    <Slot name="TableOfContents" as="nav" aria-label={labels.toc} post={ids.size ? { ...post, headings } : post}>
       <details>
         <summary>{labels.toc}</summary>
-        {post.headings.map((heading) => (
+        {headings.map((heading) => (
           <div key={heading.id}>
             <a href={`#${heading.id}`}>{heading.text}</a>
           </div>

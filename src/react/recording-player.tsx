@@ -1,10 +1,13 @@
 import type { Recording } from '../core/types.js'
 
 export function RecordingPlayer({ recording }: { recording: Recording }) {
+  const name = `${recording.service} ${recording.url.replace(/^https:\/\/[^/]+\//, '')}`
   return (
     <span>
-      <iframe width="100%" height={166} title={recording.service} src={embedUrl(recording)} />
-      <a href={recording.url}>{recording.service}</a>
+      <iframe width="100%" height={166} title={name} src={embedUrl(recording)} />
+      <a href={recording.url} aria-label={name}>
+        {recording.service}
+      </a>
     </span>
   )
 }

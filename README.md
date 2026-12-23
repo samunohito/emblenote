@@ -68,7 +68,7 @@ tags: [React, Vite]
 本文です。
 ```
 
-ファイル名は YYYY-MM-DD と英小文字・数字・ハイフンのスラッグです。先頭の見出しをタイトルに使います。記事のURLは `/blog/2026-12-24-first` です。IDの既定値は拡張子を除いたファイル名で、コメントの紐付けを保ちたい場合は固定IDを指定します。GFMに対応し、生HTMLは無効です。
+ファイル名は YYYY-MM-DD と英小文字・数字・ハイフンのスラッグです。先頭の `#` 見出しから強調やリンクなどの装飾を取り除き、タイトルに使います。記事のURLは `/blog/2026-12-24-first` です。IDの既定値は拡張子を除いたファイル名で、コメントの紐付けを保ちたい場合は固定IDを指定します。GFMに対応し、生HTMLは無効です。
 
 - `published: false` または `posts/drafts/` の記事は開発時のみ表示します。開発サーバーを公開しないでください。
 - `publishedAt: 2026-12-24 12:00` で予約します。オフセットなしの日時は `timeZone`（既定は Asia/Tokyo）で解釈します。夏時間の境界では明示的なオフセットを推奨します。ファイル名の日付だけでは予約されません。
@@ -80,10 +80,11 @@ tags: [React, Vite]
 
 標準CSSは任意です。インポートを省けばアプリのCSSだけで描画できます。標準CSSでは `--en-accent` と `--en-border` を上書きできます。
 
-Tailwind 4は原稿のMarkdownも走査します。そのままでは、下書きや予約記事のコード例に書いたクラス名や画像のパスが配信用のCSSに出力されるため、原稿のフォルダを除外してください。パスはCSSファイルからの相対パスです。
+Tailwind 4は原稿のMarkdownも走査します。そのままでは、下書きや予約記事のコード例に書いたクラス名や画像のパスが配信用のCSSに出力されるため、原稿のフォルダを除外してください。パスはCSSファイルからの相対パスです。標準CSSを併用するときは、ユーティリティで上書きできるように `components` レイヤーで読み込みます。JS側の標準CSSのインポートは省いてください。
 
 ```css
 @import 'tailwindcss';
+@import '@samunohito/emblenote/style.css' layer(components);
 @source not './posts';
 ```
 
@@ -122,7 +123,11 @@ export function BlogPage() {
 
 差し替えられる部品は Article、ArticleHeader、ArticleTitle、ArticleFooter、TableOfContents、PostList、PostCard、PostDate、Category、Tag、TagList、SearchInput、SearchResults、Pagination、Loading、Empty、Error です。検索結果が0件のときは、SearchResults ではなく Empty を表示します。`classNames` のキーは先頭を小文字にし、`root` で全体を指します。既定のページサイズは10で pageSize により変更できます。locale は ja または en、labels と formatDate で個別に上書きできます。
 
+絞り込み結果の件数は `labels.resultCount` に関数を渡して変更できます。標準の目次では、ホストや別のブログと見出しIDが重なる場合に接頭辞を付けます。目次を差し替えるときは、その部品に渡された `post.headings` のIDをリンクに使ってください。
+
 ### 独自ルーター
+
+内蔵ルーターでは同じページのブログがURLの変更を共有します。キーボードで記事を開くとタイトルにフォーカスが移り、一覧に戻ると元のリンクに戻ります。`router` を渡す場合、フォーカスの管理もホスト側に任せます。
 
 ホスト側でルーティングしている場合は、現在のパスと移動用の関数を `router` に渡します。パスには `basePath` を含めます。`pathname` は、移動や「戻る」のたびに更新されるReactの状態から渡してください。`window.location` を直接渡すと、URLだけが変わり、画面が切り替わりません。非表示のタブでは `active` を false にできます。
 
@@ -151,9 +156,42 @@ export function BlogPage() {
 
 記事の `status` は published、scheduled、draft のいずれかです。検索は初回入力時にデータを取得し、本文・タイトル・分類の部分一致で絞り込みます。
 
+記事の本文だけを描画するには `ArticleBody` に `Article` を渡します。見出し、GFM、音楽プレイヤー、`headingLevel`、`markdown` は標準UIと同じ処理を使います。記事を取得済みなら `BlogProvider` は不要です。
+
+```tsx
+import { ArticleBody, type Article } from '@samunohito/emblenote/react'
+
+export function CustomArticle({ post }: { post: Article }) {
+  return (
+    <article>
+      <h2>{post.title}</h2>
+      <ArticleBody post={post} headingLevel={2} headingIdPrefix={`${post.slug}-`} />
+    </article>
+  )
+}
+```
+
+`ArticleBody` 単体では見出しIDに `post.headings` の値を使います。同じ画面で複数の本文を表示する場合は、表示ごとに異なる `headingIdPrefix` を指定します。独自の目次にも同じ接頭辞を付けてください。
+
+### 旧版のtgzから移行する場合
+
+`useBlogPost` の引数には `post.slug` を渡してください。固定IDを渡しても型検査は通りますが、該当するスラッグがなければ404になり、他の記事のスラッグと一致すればその記事を取得します。
+
+| 以前の指定 | 現在の指定 |
+| --- | --- |
+| `postId` と `onNavigate` | `router` の `pathname` と `navigate` |
+| `useBlogSearch` | `useBlogList` |
+| 本文タグの `components` と `classNames` | `markdown.components` と `markdown.classNames` |
+| SearchInput の `search`、Pagination の `setPage` | `onChange`、`onPageChange` |
+| `time`、`draft` と `scheduled` | `publishedAt` と `status` |
+
+`/core`、`/embeds`、`/og` は内部用になりました。`Post` と `Article` は `/react`、`Schedule` は `/cloudflare` から読み込めます。記事JSONと予約データは同じ版で再ビルドしてください。
+
 ## 配信
 
 `vite build` はホストの index.html を元にブログ専用のHTMLを生成します。出力先が原稿のフォルダと重なる設定は、原稿が消えるのを防ぐためエラーになります。サイト直下での配信を想定し、各パスの index.html が優先されるように設定してください。SNS用メタデータはHTMLに含まれ、本文にはJavaScriptが必要です。RSSは `/blog/feed.xml` です。静的配信では予約日時以降に再ビルド・再配信してください。
+
+ブログ用HTMLでは `head` 直下のタイトル、説明、canonical、OGP と Twitter カードの題名・説明・画像などを差し替えます。SSRビルドと設定を共有する場合、ブログ用のファイルはクライアントビルドでのみ生成します。
 
 出力先は毎回空にしてください。Viteの `build.emptyOutDir` を false にした場合や、出力先がプロジェクトの外にある場合、`createBuilder()` で作った同じビルダーで繰り返しビルドした場合は、前回の出力が残ります。そのままでは、下書きに戻した記事や削除した記事のHTMLとJSONが配信され続けます。
 

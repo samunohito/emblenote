@@ -12,6 +12,7 @@
   "dependencies": {
     "@types/mdast": "4.0.4",
     "mdast-util-to-string": "^4.0.0",
+    "parse5": "^8.1.1",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",

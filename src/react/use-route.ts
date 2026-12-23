@@ -1,4 +1,4 @@
-import { type MouseEvent, useReducer, useSyncExternalStore } from 'react'
+import { type MouseEvent, useSyncExternalStore } from 'react'
 import { readSlug } from '../core/paths.js'
 import type { Post } from '../core/types.js'
 
@@ -39,20 +39,25 @@ function useBrowserRouter(): BlogRouter {
     () => location.pathname,
     () => '',
   )
-  // pushState はイベントを起こさないので、自分で再描画してURLを読み直す。
-  const [, refresh] = useReducer((count: number) => count + 1, 0)
   return {
     pathname,
     navigate(path) {
       history.pushState(null, '', path)
-      refresh()
+      // pushState は popstate を発火しない。ホストのルーターには通知せず、内蔵ルーターだけを同期する。
+      for (const notify of subscribers) notify()
     },
   }
 }
 
+const subscribers = new Set<() => void>()
+
 function subscribeToHistory(onChange: () => void) {
+  subscribers.add(onChange)
   window.addEventListener('popstate', onChange)
-  return () => window.removeEventListener('popstate', onChange)
+  return () => {
+    subscribers.delete(onChange)
+    window.removeEventListener('popstate', onChange)
+  }
 }
 
 /** 新しいタブで開く操作やリンク、ダウンロードなどはブラウザに任せる。 */

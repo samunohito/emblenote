@@ -6,6 +6,7 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, expect, onTestFinished, test, vi } from 'vitest'
 import {
   type Article,
+  ArticleBody,
   Blog,
   type BlogComponents,
   BlogProvider,
@@ -236,7 +237,7 @@ test('一覧の読み込み状況と、記事がないことを読み上げで�
   const status = screen.getByRole('status')
   expect(status.textContent).toBe('Loading…')
   fireEvent.click(await screen.findByText('Music'))
-  expect(status.textContent).toBe('')
+  expect(status.textContent).toBe('Results: 1')
   fireEvent.click(screen.getByText('React'))
   // 途中で作り直された要素の変化は読み上げられないため、同じ要素に表示されることを確かめる。
   expect(status.textContent).toBe('No posts')
@@ -739,4 +740,152 @@ test('URLから読み取れなかったページ番号と同期しても、1ペ�
     useEffect(() => setPage(Number.NaN))
   })
   expect(await screen.findByText('a')).toBeTruthy()
+})
+
+test('記事を開いた後で閲覧通知を有効にしても、その訪問は1回だけ通知する', async () => {
+  stubFetch([article])
+  const router = routerAt('/blog/post')
+  const { rerender } = render(<Blog router={router} />)
+  await screen.findByText('Paragraph')
+  const notify = vi.fn()
+  rerender(<Blog router={router} onPostView={notify} />)
+  rerender(<Blog router={router} onPostView={() => notify()} />)
+  expect(notify).toHaveBeenCalledExactlyOnceWith(article)
+})
+
+test('内蔵ルーターの遷移を別のReactルートでも反映し、目次が同じIDを取り合わない', async () => {
+  stubFetch([article])
+  history.replaceState(null, '', '/blog')
+  const first = render(<Blog />)
+  const second = render(<Blog />)
+  await screen.findAllByText('Title')
+  await waitFor(() => expect(screen.getAllByText('Title')).toHaveLength(2))
+  fireEvent.click(first.container.querySelector('a')!)
+  await waitFor(() => expect(screen.getAllByText('Paragraph')).toHaveLength(2))
+  for (const { container } of [first, second]) {
+    const id = container.querySelector('details a')!.getAttribute('href')!.slice(1)
+    expect(document.getElementById(id)).toBe(container.querySelector('article h2'))
+  }
+})
+
+test('ホストと同名の見出しでも、その記事の目次と本文のIDが一致する', async () => {
+  stubFetch([article])
+  const { container } = render(
+    <>
+      <h2 id="abc">ホスト</h2>
+      <Blog router={routerAt('/blog/post')} />
+    </>,
+  )
+  await screen.findByText('Paragraph')
+  const href = container.querySelector('details a')!.getAttribute('href')!
+  expect(document.getElementById(href.slice(1))).toBe(container.querySelector('article h2'))
+  expect(document.getElementById('abc')?.textContent).toBe('ホスト')
+})
+
+test('同じサービスの曲をフレーム名とリンク名で区別できる', async () => {
+  const song = (id: string) => ({ service: 'Suno', url: 'https://suno.com/song/' + id })
+  const post = {
+    ...article,
+    body: song('one').url + '\n\n' + song('two').url,
+    players: { 1: song('one'), 3: song('two') },
+  }
+  vi.stubGlobal('fetch', async (url: string) => Response.json(url.endsWith('posts.json') ? [post] : post))
+  const { container } = render(<Blog router={routerAt('/blog/post')} />)
+  await screen.findByText('Title')
+  expect(new Set(Array.from(container.querySelectorAll('iframe'), (frame) => frame.title)).size).toBe(2)
+  const links = screen.getAllByRole('link', { name: /Suno/ })
+  expect(links).toHaveLength(2)
+  expect(links[0].getAttribute('aria-label') ?? links[0].textContent).not.toBe(
+    links[1].getAttribute('aria-label') ?? links[1].textContent,
+  )
+})
+
+test('独自の画面でもProviderなしで本文の見出しとプレイヤーを描画できる', () => {
+  const post: Article = {
+    ...article,
+    body: '## Title 2\n\nhttps://suno.com/song/demo',
+    players: { 3: { service: 'Suno', url: 'https://suno.com/song/demo' } },
+  }
+  const markdown = { classNames: { h2: 'section' } }
+  const body = (post: Article) => (
+    <ArticleBody post={post} headingLevel={2} markdown={markdown} headingIdPrefix="custom-" />
+  )
+  const { container, rerender } = render(body(post))
+  const heading = screen.getByRole('heading', { level: 3 })
+  expect(heading.id).toBe('custom-abc')
+  expect(heading.className).toBe('section')
+  const player = container.querySelector('iframe')
+  expect(player?.src).toBe('https://suno.com/embed/demo')
+  rerender(body({ ...post }))
+  expect(container.querySelector('iframe')).toBe(player)
+})
+
+test('同じ記事を同時に複数描画しても各目次が自身の見出しを指す', async () => {
+  stubFetch([article])
+  const router = routerAt('/blog/post')
+  const { container } = render(
+    <>
+      <Blog router={router} />
+      <Blog router={router} />
+    </>,
+  )
+  await waitFor(() => expect(screen.getAllByText('Paragraph')).toHaveLength(2))
+  for (const node of container.querySelectorAll('article')) {
+    const href = node.querySelector('details a')!.getAttribute('href')!
+    expect(document.getElementById(href.slice(1))).toBe(node.querySelector('h2'))
+  }
+})
+
+test('記事を読み込み中に戻っても一覧で開いたリンクにフォーカスを戻す', async () => {
+  const fetcher = stubFetch([article])
+  history.replaceState(null, '', '/blog')
+  render(<Blog />)
+  const link = await screen.findByRole('link')
+  fetcher.mockImplementation(() => new Promise(() => {}))
+  link.focus()
+  fireEvent.click(link)
+  await screen.findByText('読み込み中…')
+  history.replaceState(null, '', '/blog')
+  fireEvent.popState(window)
+  expect(document.activeElement).toBe(await screen.findByRole('link'))
+})
+
+test('別のブログからリンクへフォーカスを移して記事を開いたときは、操作したブログだけにフォーカスを移す', async () => {
+  stubFetch([article])
+  history.replaceState(null, '', '/blog')
+  const first = render(<Blog />)
+  const second = render(<Blog />)
+  await waitFor(() => expect(screen.getAllByText('Title')).toHaveLength(2))
+  first.container.querySelector('a')!.focus()
+  const link = second.container.querySelector('a')!
+  link.focus()
+  fireEvent.click(link)
+  await waitFor(() => expect(screen.getAllByText('Paragraph')).toHaveLength(2))
+  expect(document.activeElement).toBe(second.container.querySelector('article h1'))
+})
+
+test('目次と同じく本文中の見出しリンクも接頭辞を反映し、ホストへのリンクは維持する', () => {
+  const post = { ...article, body: '## Title 2\n\n[本文へ](#abc) [外へ](#other)' }
+  render(<ArticleBody post={post} headingIdPrefix="blog-" />)
+  expect(screen.getByRole('link', { name: '本文へ' }).getAttribute('href')).toBe('#blog-abc')
+  expect(screen.getByRole('link', { name: '外へ' }).getAttribute('href')).toBe('#other')
+})
+
+test('一部の見出しだけホストと重なっても、他の見出しのIDは変えない', async () => {
+  const post = {
+    ...article,
+    body: '## Title 2\n\n## Other',
+    headings: [...article.headings, { text: 'Other', level: 2, line: 3, id: 'other' }],
+  }
+  vi.stubGlobal('fetch', async (url: string) => Response.json(url.endsWith('posts.json') ? [post] : post))
+  history.replaceState(null, '', '/blog/post#abc')
+  render(
+    <>
+      <div id="other" />
+      <Blog />
+    </>,
+  )
+  const title = await screen.findByRole('heading', { name: 'Title 2' })
+  expect(title.id).toBe('abc')
+  expect(screen.getByRole('heading', { name: 'Other' }).id).not.toBe('other')
 })
