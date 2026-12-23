@@ -17,25 +17,36 @@ import type { HeadingLevel } from './view.js'
 
 type Tag = keyof JSX.IntrinsicElements
 
-/** 本文のタグごとの差し替えとクラス名。キーはMarkdownから変換した直後のタグ名（見出しは下げる前のレベル）。 */
+/** 本文のタグごとの描画設定。見出しは `headingLevel` による調整前のタグ名で指定する（`##` なら `h2`）。 */
 export type MarkdownOptions = {
+  /**
+   * タグを独自の部品に差し替える。見出しは部品側で最終的なタグを選び、目次用の `id` と `children` を引き継ぐ。
+   * `node` はMarkdownの解析情報なのでDOM要素には渡さない。
+   */
   components?: Components
+  /** 本文の各タグに追加するクラス名。独自の部品には `className` として渡される。 */
   classNames?: Partial<Record<Tag, string>>
 }
 
+/** 取得済みの記事を単独で表示するときの本文と見出しの設定。 */
 export type ArticleBodyProps = {
+  /** `useBlogPost` などで取得した、本文・見出し・プレイヤー情報を含む記事。 */
   post: Article
-  /** 記事タイトルのレベル。本文の見出しを同じ分だけ下げる。 */
+  /** 本文の `h1` に対応する見出しレベル。既定は1。たとえば2なら `##` は `h3` になり、上限は `h6`。 */
   headingLevel?: HeadingLevel
+  /**
+   * 本文のタグとクラス名の設定。設定が変わらない間は同じオブジェクトを再利用する。
+   * 再描画のたびに作り直すと本文の部品が再マウントされ、独自部品の状態が失われたりプレイヤーが停止したりする。
+   */
   markdown?: MarkdownOptions
-  /** 複数の本文を並べるときなどに、記事の見出しIDの先頭に付ける文字列。 */
+  /** 見出しIDと本文内の見出しリンクに付ける接頭辞。既定は空文字。本文を複数並べる場合は表示ごとに変える。 */
   headingIdPrefix?: string
 }
 
 // 見出しIDの衝突を解消するためだけに本文全体やプレイヤーを作り直さない。
 const HeadingIds = createContext<ReadonlyMap<string, string>>(new Map())
 
-/** 標準UIと同じ規則で本文を描画する。BlogProvider は不要。 */
+/** タイトルや目次を除いた記事本文を、標準UIと同じ規則で描画する。`BlogProvider` は不要。 */
 export function ArticleBody({ post, headingLevel = 1, markdown, headingIdPrefix = '' }: ArticleBodyProps) {
   const ids = useMemo(
     () => new Map(post.headings.map(({ id }) => [id, headingIdPrefix + id])),

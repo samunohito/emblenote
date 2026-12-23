@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import type { Article, Post } from '../core/types.js'
 import { ArticlePage } from './article-page.js'
-import { BlogProvider, type BlogProviderProps, useBlog, useBlogPost } from './blog-provider.js'
+import { type BlogDataProps, BlogProvider, useBlog, useBlogPost } from './blog-provider.js'
 import { cx } from './class-names.js'
 import { type Labels, type Locale, resolveLabels } from './labels.js'
 import type { MarkdownOptions } from './markdown-body.js'
@@ -9,21 +9,31 @@ import { PostListPage } from './post-list-page.js'
 import { type BlogClassNames, type BlogComponents, type HeadingLevel, ViewProvider } from './view.js'
 
 type BlogViewProps = {
+  /** 一覧と記事のタイトルの見出しレベル。既定は1。本文の見出しも同じ分だけ下げ、h6を上限とする。 */
   headingLevel?: HeadingLevel
+  /** 標準UIの表示言語。既定は `ja`。日付の書式は `formatDate` で指定する。 */
   locale?: Locale
+  /** `locale` の文言を項目ごとに上書きする。`resultCount` には絞り込み後の総件数が渡る。 */
   labels?: Partial<Labels>
+  /** 一覧と記事ページに表示する日付を返す。省略すると `post.date`（YYYY-MM-DD）をそのまま表示する。 */
   formatDate?: (post: Post) => string
-  /** 公開済みの記事が表示されたときに、1回の訪問につき1度呼ばれる。 */
+  /** 公開済みの記事を表示すると、訪問ごとに1度呼ばれる。再取得中に前回の内容を表示している間は通知しない。 */
   onPostView?: (post: Article) => void
-  /** 画面部品の差し替え */
+  /** 標準UIの部品を名前ごとに差し替える。本文内のタグは `markdown.components` で指定する。 */
   components?: BlogComponents
+  /** 標準の `en-*` クラスに追加するクラス名。`root` でブログ全体を指定する。 */
   classNames?: BlogClassNames
-  /** 本文のタグの差し替えとクラス名。描画のたびに作り直すと本文も作り直されるので、外で定義する。 */
+  /**
+   * 本文のタグとクラス名の設定。設定が変わらない間は同じオブジェクトを再利用する。
+   * 再描画のたびに作り直すと本文の部品が再マウントされ、独自部品の状態が失われたりプレイヤーが停止したりする。
+   */
   markdown?: MarkdownOptions
 }
 
-export type BlogProps = Omit<BlogProviderProps, 'children'> & BlogViewProps
+/** `BlogProvider` と共通のデータ取得・ルーティング設定に、標準UIの表示設定を加えたもの。 */
+export type BlogProps = BlogDataProps & BlogViewProps
 
+/** URLに応じて記事一覧と記事ページを切り替える。画面全体を自作する場合は `BlogProvider` とフックを使う。 */
 export function Blog({ basePath, router, active, pageSize, ...viewProps }: BlogProps) {
   return (
     <BlogProvider basePath={basePath} router={router} active={active} pageSize={pageSize}>

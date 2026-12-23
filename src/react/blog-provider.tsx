@@ -9,13 +9,21 @@ import { type BlogRouter, useRoute } from './use-route.js'
 declare const __EMBLENOTE_BASE__: string
 const defaultBasePath = typeof __EMBLENOTE_BASE__ === 'string' ? __EMBLENOTE_BASE__ : '/blog'
 
-export type BlogProviderProps = {
+/** 子コンポーネントで共有する記事データ、ルーティング、ページ送りの設定。 */
+export type BlogDataProps = {
+  /** 記事データとページの基点パス。既定はViteプラグインの `basePath`。プラグインを使わない場合は `/blog`。 */
   basePath?: string
-  /** ホスト側でルーティングしている場合に渡す。省略時はブラウザの履歴を直接使う。 */
+  /** ホストのルーターを使う場合に指定する。省略するとブラウザの履歴を使い、`Blog` では移動後のフォーカスも管理する。 */
   router?: BlogRouter
-  /** 非表示のタブなどで false にすると、データの取得を止める。 */
+  /** データを取得するか。既定は `true`。非表示のタブなどでは `false` にして取得を止められる。 */
   active?: boolean
+  /** 一覧の1ページあたりの件数。既定は10件。`Infinity` で全件を1ページに表示する。 */
   pageSize?: number
+}
+
+/** 独自のUIをブログのデータと接続するための設定。 */
+export type BlogProviderProps = BlogDataProps & {
+  /** ブログのフックを利用できる範囲。 */
   children: ReactNode
 }
 
@@ -30,7 +38,7 @@ type BlogState = ReturnType<typeof useRoute> & {
 
 const BlogContext = createContext<BlogState | null>(null)
 
-/** ブログのデータと状態を配る。見た目には関わらない。 */
+/** 独自のUIで `useBlog`、`useBlogList`、`useBlogPost` を使えるようにする。標準UIは描画しない。 */
 export function BlogProvider(props: BlogProviderProps) {
   const { basePath = defaultBasePath, router, active = true, pageSize, children } = props
   const route = useRoute(basePath, router)
@@ -59,18 +67,39 @@ function useBlogState() {
   return state
 }
 
-/** 表示中の記事のスラッグ（一覧なら undefined）、リンクの作成、全ての記事など。 */
+/**
+ * `BlogProvider` 内で現在のページと全記事の一覧を取得する。
+ * 一覧ページでは `slug` は `undefined`。`posts` は絞り込み前の全記事で、取得前は空配列になる。
+ * `link(post)` は記事、`link()` は一覧へのリンクに使う `href` と `onClick` を返す。
+ *
+ * @example
+ * ```tsx
+ * function BackToList() {
+ *   const { link } = useBlog()
+ *   return <a {...link()}>記事一覧へ</a>
+ * }
+ * ```
+ */
 export function useBlog() {
   const { basePath, slug, link, active, index } = useBlogState()
   return { basePath, slug, link, active, posts: index.data ?? NO_POSTS }
 }
 
-/** 一覧の検索・絞り込み・ページ送り。 */
+/**
+ * `BlogProvider` 内で記事の検索・絞り込み・ページ送りを操作する。
+ * `results` は条件に合う全記事、`visiblePosts` はそのうち現在のページに表示する記事。
+ * 検索語・カテゴリ・タグを変更すると1ページ目に戻る。各条件は空文字で解除できる。
+ */
 export function useBlogList() {
   return useBlogState().list
 }
 
-/** 記事を本文も含めて取得する。slug を省略すると表示中の記事を返す。 */
+/**
+ * `BlogProvider` 内で本文を含む記事を取得する。
+ * 再取得中に前回の `post` を返している間は `stale` が `true` になる。
+ *
+ * @param slug - 記事URLに使う `post.slug` を指定する。省略すると表示中の記事が対象になり、一覧では `post` は `undefined`。
+ */
 export function useBlogPost(slug?: string) {
   const { basePath, index, currentPost } = useBlogState()
   // 指定された記事が表示中でも、別に取得する。取得元を切り替えると、その間だけ記事が消えてしまう。

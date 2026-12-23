@@ -2,10 +2,14 @@ import { type MouseEvent, useSyncExternalStore } from 'react'
 import { readSlug } from '../core/paths.js'
 import type { Post } from '../core/types.js'
 
-/** ホスト側のルーターとの接続 */
+/** ホストのルーターとの接続。移動や「戻る」に応じて `pathname` が更新されるようにする。 */
 export type BlogRouter = {
-  /** 現在のURLのパス。basePath を含む。 */
+  /** `basePath` を含む現在のURLパス。ホストのルーターの状態から渡す。 */
   pathname: string
+  /**
+   * `useBlog` の `link` で作ったリンクを通常クリックすると、`basePath` を含む移動先のパスを受け取る。
+   * Markdown本文のリンクは標準ではこの関数を呼ばない。
+   */
   navigate: (path: string) => void
 }
 

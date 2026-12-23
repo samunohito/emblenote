@@ -11,17 +11,39 @@ import { createPageRenderer } from './page-metadata.js'
 import { assertSafeOutput, assertSafePublic, getWatchPaths } from './safe-dirs.js'
 import { createSocialImages } from './social-images.js'
 
-export type BlogOptions = Partial<Site> & {
+/** Viteプラグインの原稿読み込みと配信の設定。`basePath` はReact側の既定値にもなる。 */
+export type BlogOptions = {
+  /**
+   * ブログの基点パス。既定は `/blog`。先頭に `/` を付け、各区間には半角英数字、`_`、`-` だけを使う。
+   * 空の区間や、末尾の `/` と `/index` は指定できない。
+   */
+  basePath?: Site['basePath']
+  /** ページのタイトル、RSS、生成するOGP画像に使うブログ名。既定は `Blog`。 */
+  title?: Site['title']
+  /** canonicalやRSSに使うサイトのオリジン。既定は `http://localhost:5173`。パスは `basePath` で指定する。 */
+  siteUrl?: Site['siteUrl']
+  /** 原稿フォルダ。相対パスはViteの `root` を基準に解決する。既定は `posts`。 */
   directory?: string
+  /** オフセットのない公開日時を解釈するタイムゾーン。既定は `Asia/Tokyo`。 */
   timeZone?: string
+  /** 単独行のSoundCloud・SunoのHTTPS URLをプレイヤーに変換する。既定は `false`。開発・ビルド時に外部通信する場合がある。 */
   music?: boolean
+  /**
+   * `image` 未指定の記事にOGP画像を生成する。既定は `false`。
+   * 有効にするには `@napi-rs/canvas` と `@expo-google-fonts/noto-sans-jp` が必要。
+   */
   ogImage?: boolean
+  /** 予約記事を `.emblenote/schedule.json` に書き出す。既定は `false`。未公開の本文を含むためWorkerだけに渡す。 */
   cloudflare?: boolean
 }
 
 /** 予約記事の書き出し先。未公開の本文を含むため、配信対象に入れてはならない。 */
 const SCHEDULE_FILE = '.emblenote/schedule.json'
 
+/**
+ * Markdownから記事ページ、一覧、検索用データ、RSSを生成するViteプラグイン。
+ * 静的配信には公開済みの記事だけを出力する。開発サーバーでは下書きと予約記事も閲覧できる。
+ */
 export function blog(options: BlogOptions = {}): Plugin {
   const site = resolveSite(options)
   const { basePath } = site

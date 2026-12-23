@@ -4,11 +4,15 @@ import type { Article, Schedule, ScheduleEntry } from '../core/types.js'
 
 export type { Schedule } from '../core/types.js'
 
+/** 一覧・検索・RSSの更新に使う静的JSONを取得するアセットバインディング。 */
 type Assets = { fetch: (url: string) => Promise<{ ok: boolean; json: () => Promise<unknown> }> }
 
 /**
- * 公開時刻を過ぎた予約記事を、静的アセットに足して配信する。
- * 予約記事に関係しないリクエストは undefined を返し、呼び出し側に任せる。
+ * `.emblenote/schedule.json` から、公開時刻を迎えた予約記事を配信するWorker用ハンドラーを作る。
+ *
+ * @returns リクエストと静的アセット（`env.ASSETS`）を受け取る関数。第3引数で判定時刻をエポックミリ秒で指定できる。
+ * 省略時はリクエスト処理時の現在時刻を使う。公開前の予約記事には404を返す。
+ * 戻り値を `await` して `undefined` なら、呼び出し側で通常の静的配信などに引き継ぐ。
  */
 export function createBlogHandler({ site, entries }: Schedule) {
   const prefix = site.basePath + '/'
