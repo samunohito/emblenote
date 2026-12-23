@@ -1,6 +1,5 @@
 node_modules/
 dist/
-.emble-note/
 .emblenote/
 .wrangler/
 test-results/

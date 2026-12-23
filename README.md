@@ -20,12 +20,12 @@ pnpm exec vite examples/minimal
 
 ## 既存のViteアプリに導入する
 
-このリポジトリで `pnpm pack` を実行し、導入先で `pnpm add /path/to/samunohito-emble-note-0.1.0.tgz` を実行します。ESMのVite設定にプラグインを追加します。
+このリポジトリで `pnpm pack` を実行し、導入先で `pnpm add /path/to/samunohito-emblenote-0.1.0.tgz` を実行します。ESMのVite設定にプラグインを追加します。
 
 ```ts
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import { blog } from '@samunohito/emble-note/vite'
+import { blog } from '@samunohito/emblenote/vite'
 
 export default defineConfig({
   plugins: [
@@ -43,8 +43,8 @@ export default defineConfig({
 ブログを置く場所で以下を表示します。ホスト側でルーティングしている場合は、一覧と記事の両方でこのコンポーネントを表示してください。
 
 ```tsx
-import { Blog } from '@samunohito/emble-note/react'
-import '@samunohito/emble-note/style.css'
+import { Blog } from '@samunohito/emblenote/react'
+import '@samunohito/emblenote/style.css'
 
 export function BlogPage() {
   return <Blog />
@@ -92,7 +92,7 @@ Tailwind 4は原稿のMarkdownも走査します。そのままでは、下書�
 画面の部品は `components` と `classNames`、本文のMarkdownのタグは `markdown` で変えます。
 
 ```tsx
-import { Blog, type BlogComponents, type MarkdownOptions } from '@samunohito/emble-note/react'
+import { Blog, type BlogComponents, type MarkdownOptions } from '@samunohito/emblenote/react'
 
 const components: BlogComponents = {
   PostCard: ({ post, href, onClick, className }) => (
@@ -127,7 +127,7 @@ export function BlogPage() {
 ホスト側でルーティングしている場合は、現在のパスと移動用の関数を `router` に渡します。パスには `basePath` を含めます。`pathname` は、移動や「戻る」のたびに更新されるReactの状態から渡してください。`window.location` を直接渡すと、URLだけが変わり、画面が切り替わりません。非表示のタブでは `active` を false にできます。
 
 ```tsx
-import { Blog } from '@samunohito/emble-note/react'
+import { Blog } from '@samunohito/emblenote/react'
 import { useLocation, useNavigate } from 'react-router'
 
 export function BlogPage() {
@@ -161,7 +161,7 @@ export function BlogPage() {
 
 ## 開発
 
-`src/` 直下のフォルダのうち、vite、cloudflare、react が `@samunohito/emble-note/<フォルダ名>` として公開され、`index.ts` が入口です。ほかは内部用です。
+`src/` 直下のフォルダのうち、vite、cloudflare、react が `@samunohito/emblenote/<フォルダ名>` として公開され、`index.ts` が入口です。ほかは内部用です。
 
 | フォルダ | 役割 | 動作する場所 |
 | --- | --- | --- |
@@ -173,7 +173,7 @@ export function BlogPage() {
 | cloudflare | 予約記事を公開時刻から配信するハンドラー | Workers |
 | react | 画面。データと状態は `blog-provider.tsx`、見た目は `blog.tsx` が起点 | ブラウザ |
 
-原稿は markdown が読み込み、vite がJSON・HTML・RSSとして出力します。react はそのJSONを取得して描画します。予約記事だけは `.emble-note/schedule.json` に分けて書き出し、cloudflare が配信します。
+原稿は markdown が読み込み、vite がJSON・HTML・RSSとして出力します。react はそのJSONを取得して描画します。予約記事だけは `.emblenote/schedule.json` に分けて書き出し、cloudflare が配信します。
 
 ```sh
 pnpm check

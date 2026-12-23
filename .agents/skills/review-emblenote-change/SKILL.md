@@ -1,5 +1,5 @@
 ---
-name: review-emble-note-change
+name: review-emblenote-change
 description: Emblenote の差分、コミット、ブランチ、PR をレビューするとき、またはマージしてよいか判断するときに使う。自分の変更を仕上げる前の点検も対象。
 ---
 
@@ -19,7 +19,7 @@ description: Emblenote の差分、コミット、ブランチ、PR をレビュ
 6. **テスト**: 不具合を入れたら失敗するか。未公開情報の検査には、増えた項目に目印があるか。
 7. **文書**: README.md、`docs/integrations.md`、サンプルが実際の動作と合っているか。
 
-関係する分野について、[vite-plugin.md](../implement-emble-note-change/references/vite-plugin.md)、[react-ui.md](../implement-emble-note-change/references/react-ui.md)、[workers.md](../implement-emble-note-change/references/workers.md)、[packaging.md](../implement-emble-note-change/references/packaging.md) と照らし合わせる。
+関係する分野について、[vite-plugin.md](../implement-emblenote-change/references/vite-plugin.md)、[react-ui.md](../implement-emblenote-change/references/react-ui.md)、[workers.md](../implement-emblenote-change/references/workers.md)、[packaging.md](../implement-emblenote-change/references/packaging.md) と照らし合わせる。
 
 ## 指摘の条件
 

@@ -25,8 +25,8 @@
 最も優先する約束。下書きと予約記事に由来する情報は、ビルドの出力先（`dist`）に一切入れない。
 
 - 本文だけでなく、題名、タグ、スラッグ、日付、件数、OGP画像、ファイル名も対象になる。推測しにくい名前を付けても、暗号化しても、置かない。
-- このプラグインを通らずに `dist` へ入る経路もある。`public/` のファイル（記事の画像など）は、未公開記事のものでも Vite がそのままコピーする（`docs/integrations.md` に記載済みの制約）。Tailwind 4 は原稿も走査するため、未公開記事に書かれたクラス名が生成CSSに残る（対処は `implement-emble-note-change` の `references/react-ui.md`）。
-- 予約記事は、`cloudflare: true` のときだけ `.emble-note/schedule.json`（旧フォルダ `.emblenote/` だけがあればその中）に書き、Worker だけが読む。それ以外のビルドでは、どこにも書き出さない。下書きは `schedule.json` にも入れない。
+- このプラグインを通らずに `dist` へ入る経路もある。`public/` のファイル（記事の画像など）は、未公開記事のものでも Vite がそのままコピーする（`docs/integrations.md` に記載済みの制約）。Tailwind 4 は原稿も走査するため、未公開記事に書かれたクラス名が生成CSSに残る（対処は `implement-emblenote-change` の `references/react-ui.md`）。
+- 予約記事は、`cloudflare: true` のときだけ `.emblenote/schedule.json` に書き、Worker だけが読む。それ以外のビルドでは、どこにも書き出さない。下書きは `schedule.json` にも入れない。
 - 開発サーバーが一覧・検索・記事ページに下書きと予約記事を出すのは仕様なので、除外しない。RSS だけは、開発時も公開済みの記事に限る（`src/core/feed.ts` で除外）。
 
 ## 離れた場所をそろえる
@@ -60,9 +60,9 @@
 
 | 作業 | スキル |
 | --- | --- |
-| 仕様、方式、公開APIを決める | `design-emble-note-change` |
-| 機能追加、不具合修正、リファクタリング、依存・配布・CI の変更 | `implement-emble-note-change` |
-| テストの追加や修正、落ちたテストの調査 | `test-emble-note-change` |
-| 差分やPRの確認、自分の変更の仕上げ前の点検 | `review-emble-note-change` |
+| 仕様、方式、公開APIを決める | `design-emblenote-change` |
+| 機能追加、不具合修正、リファクタリング、依存・配布・CI の変更 | `implement-emblenote-change` |
+| テストの追加や修正、落ちたテストの調査 | `test-emblenote-change` |
+| 差分やPRの確認、自分の変更の仕上げ前の点検 | `review-emblenote-change` |
 
 実体は `.agents/skills/` にあり、`.claude/skills/` はそこへのリンク。編集は実体に行う。コマンド、出力、公開APIを変えて記述が古くなったら、同じ変更の中で直す。

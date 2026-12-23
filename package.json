@@ -1,5 +1,5 @@
 {
-  "name": "@samunohito/emble-note",
+  "name": "@samunohito/emblenote",
   "type": "module",
   "packageManager": "pnpm@12.14.0",
   "scripts": {
@@ -45,7 +45,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/samunohito/emble-note.git"
+    "url": "git+https://github.com/samunohito/emblenote.git"
   },
   "description": "Emblenote — an embeddable Markdown blog for React and Vite with optional scheduled publishing on Cloudflare Workers",
   "files": [

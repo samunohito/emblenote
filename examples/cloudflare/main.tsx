@@ -1,5 +1,5 @@
-import { Blog } from '@samunohito/emble-note/react'
+import { Blog } from '@samunohito/emblenote/react'
 import { createRoot } from 'react-dom/client'
-import '@samunohito/emble-note/style.css'
+import '@samunohito/emblenote/style.css'
 
 createRoot(document.getElementById('root')!).render(<Blog />)

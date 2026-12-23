@@ -20,9 +20,7 @@ export type BlogOptions = Partial<Site> & {
 }
 
 /** 予約記事の書き出し先。未公開の本文を含むため、配信対象に入れてはならない。 */
-const SCHEDULE_FILE = '.emble-note/schedule.json'
-/** 以前の書き出し先。Workerがここから読み込んでいるアプリのために、このフォルダだけがあれば使い続ける。 */
-const LEGACY_SCHEDULE_FILE = '.emblenote/schedule.json'
+const SCHEDULE_FILE = '.emblenote/schedule.json'
 
 export function blog(options: BlogOptions = {}): Plugin {
   const site = resolveSite(options)
@@ -34,8 +32,6 @@ export function blog(options: BlogOptions = {}): Plugin {
   let config: ResolvedConfig
   let postsDir: string
   let scheduleFile: string
-  let legacyScheduleFile: string
-  let scheduleFiles: string[]
   let currentBuild: { articles?: Promise<Article[]>; schedule?: string } | undefined
   let getPreviewArticles: () => Promise<Article[]>
 
@@ -48,11 +44,11 @@ export function blog(options: BlogOptions = {}): Plugin {
     })
 
   return {
-    name: 'emble-note',
+    name: 'emblenote',
 
     config(_, env) {
       isPreview = !!env.isPreview
-      return { define: { __EMBLE_NOTE_BASE__: JSON.stringify(basePath) } }
+      return { define: { __EMBLENOTE_BASE__: JSON.stringify(basePath) } }
     },
 
     configResolved(resolvedConfig) {
@@ -60,17 +56,12 @@ export function blog(options: BlogOptions = {}): Plugin {
       // 監視を終えても closeBundle や watchChange では破棄されないので、次のビルドに持ち越さない。
       currentBuild = undefined
       postsDir = resolve(config.root, options.directory ?? 'posts')
-      const currentFile = resolve(config.root, SCHEDULE_FILE)
-      legacyScheduleFile = resolve(config.root, LEGACY_SCHEDULE_FILE)
-      const usesLegacy = !existsSync(dirname(currentFile)) && existsSync(dirname(legacyScheduleFile))
-      scheduleFile = usesLegacy ? legacyScheduleFile : currentFile
-      // 使わないほうにも前回の予約記事が残っていることがあるので、常に両方を保護する。
-      scheduleFiles = [currentFile, legacyScheduleFile]
-      assertSafeOutput(config, postsDir, scheduleFiles)
+      scheduleFile = resolve(config.root, SCHEDULE_FILE)
+      assertSafeOutput(config, postsDir, scheduleFile)
       // ビルドで何を公開するかは環境ごとに異なるため、renderStart で調べる。
       if (config.command === 'build') return
       const servedDir = isPreview ? resolve(config.root, config.environments.client.build.outDir) : config.publicDir
-      if (servedDir) assertSafePublic(servedDir, postsDir, scheduleFiles)
+      if (servedDir) assertSafePublic(servedDir, postsDir, scheduleFile)
     },
 
     buildStart() {
@@ -90,9 +81,9 @@ export function blog(options: BlogOptions = {}): Plugin {
     renderStart: {
       order: 'pre',
       handler() {
-        assertSafeOutput(config, postsDir, scheduleFiles)
+        assertSafeOutput(config, postsDir, scheduleFile)
         const { write, copyPublicDir } = this.environment.config.build
-        if (write && copyPublicDir && config.publicDir) assertSafePublic(config.publicDir, postsDir, scheduleFiles)
+        if (write && copyPublicDir && config.publicDir) assertSafePublic(config.publicDir, postsDir, scheduleFile)
       },
     },
 
@@ -119,7 +110,7 @@ export function blog(options: BlogOptions = {}): Plugin {
       order: 'post',
       async handler(_, bundle) {
         const entry = bundle['index.html']
-        if (entry?.type !== 'asset' || typeof entry.source !== 'string') throw Error('emble-note requires index.html')
+        if (entry?.type !== 'asset' || typeof entry.source !== 'string') throw Error('emblenote requires index.html')
 
         // 出力が複数あると、出力ごとに呼ばれる。途中で公開時刻を過ぎたり、曲情報の取得に失敗したりしても、
         // 出力どうしの内容が食い違わないよう、ビルドが終わるまで同じ読み込み結果を使う。
@@ -137,14 +128,8 @@ export function blog(options: BlogOptions = {}): Plugin {
           if ((build.schedule ??= json) !== json) throw Error('Scheduled posts require the same HTML in every output')
           await mkdir(dirname(scheduleFile), { recursive: true })
           // ほかのプラグインが、ここまでの間に保存先をリンクに変えていないか調べ直す。
-          assertSafeOutput(config, postsDir, scheduleFiles)
+          assertSafeOutput(config, postsDir, scheduleFile)
           await writeIfChanged(scheduleFile, json)
-          // Workerが古いデータを読み込んだままだと、取り消した予約記事が元の時刻に公開される。
-          if (scheduleFile !== legacyScheduleFile && existsSync(legacyScheduleFile)) {
-            config.logger.warnOnce(
-              `${LEGACY_SCHEDULE_FILE} is no longer updated. Import ${SCHEDULE_FILE} in your Worker and delete the old file.`,
-            )
-          }
         }
       },
     },
