@@ -1,0 +1,8 @@
+{
+  "name": "example-minimal",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@samunohito/vite-blog": "workspace:*"
+  }
+}

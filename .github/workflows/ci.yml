@@ -1,0 +1,21 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: pnpm/action-setup@v4
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm exec vite build examples/cloudflare
+      - run: pnpm exec tsc -p tsconfig.check.json
+      - run: pnpm exec playwright install --with-deps chromium --only-shell
+      - run: pnpm e2e
+      - run: pnpm pack

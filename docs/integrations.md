@@ -1,0 +1,87 @@
+# オプトイン連携
+
+## Cloudflare Workers
+
+Viteの blog オプションに `cloudflare: true` を追加します。生成された `.vite-blog/schedule.json` をWorkerにだけバンドルします。ディレクトリをGitの除外設定に加え、静的配信には dist だけを使用してください。
+
+```ts
+import { createBlogHandler } from '@samunohito/vite-blog/cloudflare'
+import type { Schedule } from '@samunohito/vite-blog/core'
+import schedule from './.vite-blog/schedule.json'
+
+const blog = createBlogHandler(schedule as Schedule)
+export default {
+  async fetch(request, env) {
+    return await blog(request, env.ASSETS) ?? env.ASSETS.fetch(request)
+  },
+}
+```
+
+Wranglerの assets に以下を設定します。既存のWorkerでは未処理のリクエストを自分のハンドラーに渡してください。
+
+```json
+{
+  "directory": "dist",
+  "binding": "ASSETS",
+  "run_worker_first": ["/blog", "/blog/*"]
+}
+```
+
+```sh
+pnpm build
+pnpm exec vite build examples/cloudflare
+cd examples/cloudflare
+pnpm exec wrangler dev --local
+```
+
+リクエストごとに記事の公開時刻を確認します。開いている一覧は再読み込みすると更新されます。予約の変更や取り消しには再デプロイが必要です。予約記事と自動生成画像がWorkerの容量に含まれるので、大量予約の際は wrangler deploy --dry-run で確認してください。公開リポジトリの原稿、public 配下の画像、外部URLの画像は非公開にできません。
+
+## OGP画像とメディア
+
+`pnpm add -D @napi-rs/canvas @expo-google-fonts/noto-sans-jp` の後、Vite側で `ogImage: true` を指定すると image 未指定の記事に日本語対応の1200×630画像を生成します。
+
+`music: true` を指定すると単独行のSoundCloud・SunoのHTTPS URLをプレイヤーに置換します。短縮リンクとSoundCloudの曲ID解決では開発・ビルド時に外部通信します。解決できない場合はリンクを残します。通常の画像リンクなど、記事で明示した外部コンテンツはブラウザで読み込まれます。
+
+## コメントとリアクション
+
+Giscusを使う場合の例です。利用者側で @giscus/react を追加し、対象リポジトリの設定値に置き換えます。
+
+```tsx
+import Giscus from '@giscus/react'
+import { Blog } from '@samunohito/vite-blog/react'
+
+<Blog components={{
+  ArticleFooter: ({ post, children }) => (
+    <footer>
+      {children}
+      {!post.draft && !post.scheduled && (
+        <Giscus key={post.id} repo="owner/repo" repoId="REPO_ID"
+          category="Announcements" categoryId="CATEGORY_ID"
+          mapping="specific" term={post.id} reactionsEnabled="1" />
+      )}
+    </footer>
+  )
+}} />
+```
+
+自前のいいねAPIを使う場合も ArticleFooter を差し替えます。下記はPOSTを受け付けるAPIをサイト側で用意した場合の例です。重複制御と保存はAPI側で行ってください。
+
+```tsx
+<Blog components={{
+  ArticleFooter: ({ post }) => post.draft || post.scheduled ? null : (
+    <button type="button" onClick={() => fetch('/api/likes/' + encodeURIComponent(post.id), { method: 'POST' })}>
+      いいね
+    </button>
+  )
+}} />
+```
+
+## 閲覧計測
+
+サイトで有効化した計測タグにイベントを渡します。以下は gtag を初期化済みの場合です。サイト側の自動ページビューと重複しないよう、専用イベントとして送る例です。
+
+```tsx
+<Blog onPostView={post => window.gtag('event', 'blog_view', { article_id: post.id })} />
+```
+
+下書き、予約中の記事、非アクティブタブでは通知しません。開発環境の公開済み記事を計測から除く場合はアプリ側で import.meta.env.PROD を確認してください。

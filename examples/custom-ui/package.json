@@ -1,0 +1,8 @@
+{
+  "name": "example-custom-ui",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@samunohito/vite-blog": "workspace:*"
+  }
+}

@@ -1,0 +1,96 @@
+{
+  "name": "@samunohito/vite-blog",
+  "type": "module",
+  "packageManager": "pnpm@12.14.0",
+  "scripts": {
+    "build": "rm -rf dist && tsc && cp src/style.css dist/",
+    "test": "pnpm build && vitest run tests",
+    "e2e": "pnpm build && vite build examples/cloudflare && playwright test",
+    "check": "biome check src tests examples e2e playwright.config.ts",
+    "prepack": "pnpm build"
+  },
+  "dependencies": {
+    "@types/mdast": "4.0.4",
+    "mdast-util-to-string": "^4.0.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "@expo-google-fonts/noto-sans-jp": "^0.4.4",
+    "@napi-rs/canvas": "^1.2.1",
+    "@playwright/test": "^1.66.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.174.0"
+  },
+  "version": "0.1.0",
+  "license": "MIT",
+  "description": "Markdown blog for React and Vite with optional scheduled publishing on Cloudflare Workers",
+  "files": [
+    "dist",
+    "docs"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "import": "./dist/react/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite/index.d.ts",
+      "import": "./dist/vite/index.js"
+    },
+    "./cloudflare": {
+      "types": "./dist/cloudflare/index.d.ts",
+      "import": "./dist/cloudflare/index.js"
+    },
+    "./embeds": {
+      "types": "./dist/embeds/index.d.ts",
+      "import": "./dist/embeds/index.js"
+    },
+    "./og": {
+      "types": "./dist/og/index.d.ts",
+      "import": "./dist/og/index.js"
+    },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js"
+    },
+    "./style.css": "./dist/style.css"
+  },
+  "peerDependencies": {
+    "@expo-google-fonts/noto-sans-jp": "^0.4.4",
+    "@napi-rs/canvas": "^1.2.1",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "vite": "^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@napi-rs/canvas": {
+      "optional": true
+    },
+    "@expo-google-fonts/noto-sans-jp": {
+      "optional": true
+    }
+  }
+}
