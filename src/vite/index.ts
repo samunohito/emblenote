@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve, sep } from 'node:path'
 import type { Plugin, ResolvedConfig } from 'vite'
 import type { Article, Site } from '../core/types.js'
-import { loadPosts } from '../markdown/load-posts.js'
+import { DRAFTS, loadPosts } from '../markdown/load-posts.js'
 import { createBlogFiles } from './blog-files.js'
 import { createDevMiddleware, createPostCache } from './dev-server.js'
 import { injectMetadata } from './page-metadata.js'
@@ -109,6 +109,10 @@ function assertSafeDirs(outputDirs: string[], publicDir: string, postsDir: strin
     if (contains(dir, postsDir) || contains(dir, privateDir)) {
       throw Error('Blog sources must be outside public assets')
     }
+  }
+  // publicDir はそのままコピーされるため、下書きの原稿も公開される。
+  if (publicDir && contains(resolve(postsDir, DRAFTS), publicDir)) {
+    throw Error('Blog drafts must be outside public assets')
   }
   // Viteはビルドの前に出力先を空にするため、配下に出力すると原稿が消える。
   for (const dir of outputDirs) {

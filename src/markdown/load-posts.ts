@@ -22,7 +22,7 @@ export type LoadOptions = {
 }
 
 const EXTENSION = '.md'
-const DRAFTS = 'drafts/'
+export const DRAFTS = 'drafts/'
 const SLUG = /^(?:drafts\/)?(\d{4}-\d\d-\d\d)-[a-z0-9][a-z0-9-]*$/
 
 export async function loadPosts(dir: string, options: LoadOptions): Promise<Article[]> {

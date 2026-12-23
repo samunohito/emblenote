@@ -69,9 +69,16 @@ test.each<[string, (root: string) => InlineConfig, BlogOptions?]>([
     { directory: '../content/posts' },
   ],
   ['publicDir が原稿のフォルダ', () => ({ publicDir: 'posts' })],
+  ['publicDir が下書きのフォルダ', () => ({ publicDir: 'posts/drafts' })],
+  ['publicDir が下書きのフォルダの配下', () => ({ publicDir: 'posts/drafts/images' })],
 ])('原稿と重なる設定を拒否する（%s）', async (_, config, options) => {
   const { root } = await createTempDir()
   await expect(resolve(root, config(root), options)).rejects.toThrow(/must be outside/)
+})
+
+test('下書き以外なら、publicDir を原稿のフォルダの中に置ける', async () => {
+  const { root } = await createTempDir()
+  expect((await resolve(root, { publicDir: 'posts/public' })).publicDir).toBe(join(root, 'posts/public'))
 })
 
 test('publicDir を無効にできる', async () => {
