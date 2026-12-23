@@ -1,6 +1,6 @@
 ---
-name: design-vite-blog-change
-description: vite-blog の機能や仕様変更を実装前に設計するときに使う。「設計して」「どう作るか」「方式を比べたい」「API案を出して」という依頼や、出力ファイル、front matter、Blog の props、予約公開の仕組みを増やす・変える検討が対象。実装やテストだけの依頼では使わない。
+name: design-emblenote-change
+description: Emblenote の機能や仕様変更を実装前に設計するときに使う。「設計して」「どう作るか」「方式を比べたい」「API案を出して」という依頼や、出力ファイル、front matter、Blog の props、予約公開の仕組みを増やす・変える検討が対象。実装やテストだけの依頼では使わない。
 ---
 
 # 設計
@@ -25,10 +25,10 @@ AGENTS.md の約束を満たす案だけを候補にする。未公開の情報�
 
 容量制限や API の対応版は記憶で書かず、公式資料か `node_modules` で確かめる。関係する分野の確認済みの事実は、次のファイルにある。
 
-- Vite: [vite-plugin.md](../implement-vite-blog-change/references/vite-plugin.md)
-- 画面とCSS: [react-ui.md](../implement-vite-blog-change/references/react-ui.md)
-- Workers: [workers.md](../implement-vite-blog-change/references/workers.md)
-- 配布と CI: [packaging.md](../implement-vite-blog-change/references/packaging.md)
+- Vite: [vite-plugin.md](../implement-emblenote-change/references/vite-plugin.md)
+- 画面とCSS: [react-ui.md](../implement-emblenote-change/references/react-ui.md)
+- Workers: [workers.md](../implement-emblenote-change/references/workers.md)
+- 配布と CI: [packaging.md](../implement-emblenote-change/references/packaging.md)
 
 ## 返す内容
 

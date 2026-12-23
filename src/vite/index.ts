@@ -20,7 +20,7 @@ export type BlogOptions = Partial<Site> & {
 }
 
 /** 予約記事の書き出し先。未公開の本文を含むため、配信対象に入れてはならない。 */
-const SCHEDULE_FILE = '.vite-blog/schedule.json'
+const SCHEDULE_FILE = '.emblenote/schedule.json'
 
 export function blog(options: BlogOptions = {}): Plugin {
   const site = resolveSite(options)
@@ -44,11 +44,11 @@ export function blog(options: BlogOptions = {}): Plugin {
     })
 
   return {
-    name: 'vite-blog',
+    name: 'emblenote',
 
     config(_, env) {
       isPreview = !!env.isPreview
-      return { define: { __VITE_BLOG_BASE__: JSON.stringify(basePath) } }
+      return { define: { __EMBLENOTE_BASE__: JSON.stringify(basePath) } }
     },
 
     configResolved(resolvedConfig) {
@@ -110,7 +110,7 @@ export function blog(options: BlogOptions = {}): Plugin {
       order: 'post',
       async handler(_, bundle) {
         const entry = bundle['index.html']
-        if (entry?.type !== 'asset' || typeof entry.source !== 'string') throw Error('vite-blog requires index.html')
+        if (entry?.type !== 'asset' || typeof entry.source !== 'string') throw Error('emblenote requires index.html')
 
         // 出力が複数あると、出力ごとに呼ばれる。途中で公開時刻を過ぎたり、曲情報の取得に失敗したりしても、
         // 出力どうしの内容が食い違わないよう、ビルドが終わるまで同じ読み込み結果を使う。

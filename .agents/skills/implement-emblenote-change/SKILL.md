@@ -1,6 +1,6 @@
 ---
-name: implement-vite-blog-change
-description: vite-blog のコードを変更するときに使う。機能追加、不具合修正、リファクタリングのほか、Vite プラグイン、React の画面、標準CSS、Cloudflare Worker、package.json や CI の変更が対象。設計だけ、レビューだけの依頼では使わない。
+name: implement-emblenote-change
+description: Emblenote のコードを変更するときに使う。機能追加、不具合修正、リファクタリングのほか、Vite プラグイン、React の画面、標準CSS、Cloudflare Worker、package.json や CI の変更が対象。設計だけ、レビューだけの依頼では使わない。
 ---
 
 # 実装
@@ -20,7 +20,7 @@ URL を載せる出力（sitemap、RSS、canonical など）は、`vite-plugin.m
 
 ## 進め方
 
-1. 振る舞いを変えるなら、先にテストに書き、想定した理由で失敗することを確かめる。書き方は `test-vite-blog-change` に従う。変えないなら、既存のテストや変更前後の出力の比較で、変わっていないことを確かめる。
+1. 振る舞いを変えるなら、先にテストに書き、想定した理由で失敗することを確かめる。書き方は `test-emblenote-change` に従う。変えないなら、既存のテストや変更前後の出力の比較で、変わっていないことを確かめる。
 2. 実装する。依頼に含まれない問題を見つけたら、直さずに報告する。
 3. 利用者から見える変更は、README.md か `docs/integrations.md` に反映する。文言は `src/react/labels.ts` の `ja` と `en` の両方に足す。
 4. AGENTS.md の完了条件を実行し、実行できなかったものは理由とともに伝える。

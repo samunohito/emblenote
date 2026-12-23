@@ -54,7 +54,7 @@ function BlogView({
   }
   return (
     <ViewProvider value={view}>
-      <div ref={root} className={cx('vb-root', classNames.root)}>
+      <div ref={root} className={cx('en-root', classNames.root)}>
         {/* 閲覧の通知は訪問ごとに行うので、記事が変わったらページごと作り直す。 */}
         {slug ? <ArticlePage key={`${basePath}/${slug}`} root={root} onPostView={onPostView} /> : <PostListPage />}
       </div>

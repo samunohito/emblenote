@@ -101,7 +101,7 @@ test.each([{ cloudflare: false }, { cloudflare: true }])(
 
 test('予約記事のデータは、cloudflare を指定したときだけ書き出す', async () => {
   const { root } = await buildSite({ cloudflare: false })
-  expect(await readdir(root)).not.toContain('.vite-blog')
+  expect(await readdir(root)).not.toContain('.emblenote')
 })
 
 async function startDevServer(options?: BlogOptions) {
@@ -219,7 +219,7 @@ test.each([
     for (const dir of ['a', 'b']) {
       expect(JSON.parse(await readFile(join(root, 'dist', dir, 'blog/posts.json'), 'utf8'))).toEqual([LIVE_POST])
     }
-    expect(JSON.parse(await readFile(join(root, '.vite-blog/schedule.json'), 'utf8')).entries).toHaveLength(1)
+    expect(JSON.parse(await readFile(join(root, '.emblenote/schedule.json'), 'utf8')).entries).toHaveLength(1)
   },
   15_000,
 )
@@ -252,7 +252,7 @@ test('監視を終えた後に同じプラグインでビルドすると、原�
   }
   await run(null)
   expect(JSON.parse(await readFile(join(root, 'dist/blog/posts.json'), 'utf8'))).toEqual([])
-  expect(JSON.parse(await readFile(join(root, '.vite-blog/schedule.json'), 'utf8')).entries).toEqual([])
+  expect(JSON.parse(await readFile(join(root, '.emblenote/schedule.json'), 'utf8')).entries).toEqual([])
 }, 15_000)
 
 test('監視ビルドは、原稿だけを変えても公開状態を反映する', async () => {
@@ -392,7 +392,7 @@ test('Tailwindを使うサンプルのCSSで、未公開の記事のクラス名
 
 test('Workerは予約記事を公開時刻から配信する', async () => {
   const { root, readDist } = await buildSite({ cloudflare: true })
-  const json = await readFile(join(root, '.vite-blog/schedule.json'), 'utf8')
+  const json = await readFile(join(root, '.emblenote/schedule.json'), 'utf8')
   expect(json).not.toMatch(DRAFT)
   const schedule: Schedule = JSON.parse(json)
   expect(schedule.entries).toHaveLength(1)
@@ -470,7 +470,7 @@ test('Workerは、公開時刻を過ぎた予約記事だけを、それぞれ�
     cloudflare: true,
     files: { [`posts/${laterSlug}.md`]: '---\npublishedAt: 2099-02-01 12:01\n---\n# later-title\n\nlater-body' },
   })
-  const schedule: Schedule = JSON.parse(await readFile(join(root, '.vite-blog/schedule.json'), 'utf8'))
+  const schedule: Schedule = JSON.parse(await readFile(join(root, '.emblenote/schedule.json'), 'utf8'))
   const handle = createBlogHandler(schedule)
   const assets = { fetch: async (url: string) => Response.json(JSON.parse(await readDist(new URL(url).pathname))) }
   const get = async (key: string, now: number) =>

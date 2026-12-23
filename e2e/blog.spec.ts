@@ -11,7 +11,7 @@ test('標準UI: 下書きの表示、検索、記事への移動と履歴', asyn
   await expect(page.getByText('下書き', { exact: false })).toBeVisible()
   await page.getByRole('searchbox').fill('日本語')
   // 読み込み中は一覧ごと消えるので、消えた記事ではなく残った記事を照合する。
-  await expect(page.locator('.vb-root').getByRole('link')).toHaveText([/最初の記事/])
+  await expect(page.locator('.en-root').getByRole('link')).toHaveText([/最初の記事/])
 
   await page.getByRole('link', { name: /最初の記事/ }).click()
   await expect(page.locator('article h1')).toHaveText('最初の記事')

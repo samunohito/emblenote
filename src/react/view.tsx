@@ -69,7 +69,7 @@ type SlotProps<K extends keyof Slots> = Omit<Slots[K], 'className'> & {
 export function Slot<K extends keyof Slots>({ name, as: Tag = 'div', children, ...props }: SlotProps<K>) {
   const { components, classNames } = useView()
   const classKey = uncapitalize(name)
-  const className = cx(`vb-${classKey}`, classNames[classKey])
+  const className = cx(`en-${classKey}`, classNames[classKey])
 
   const Custom = components[name] as ComponentType<BaseProps> | undefined
   if (Custom) {

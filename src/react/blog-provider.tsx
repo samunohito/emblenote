@@ -6,8 +6,8 @@ import { NO_POSTS, usePostList } from './use-post-list.js'
 import { type BlogRouter, useRoute } from './use-route.js'
 
 // Viteプラグインがビルド時に basePath へ置き換える。プラグインを通さない環境では未定義。
-declare const __VITE_BLOG_BASE__: string
-const defaultBasePath = typeof __VITE_BLOG_BASE__ === 'string' ? __VITE_BLOG_BASE__ : '/blog'
+declare const __EMBLENOTE_BASE__: string
+const defaultBasePath = typeof __EMBLENOTE_BASE__ === 'string' ? __EMBLENOTE_BASE__ : '/blog'
 
 export type BlogProviderProps = {
   basePath?: string

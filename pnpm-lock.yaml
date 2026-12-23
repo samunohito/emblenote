@@ -254,19 +254,19 @@ importers:
 
   examples/cloudflare:
     dependencies:
-      '@samunohito/vite-blog':
+      '@samunohito/emblenote':
         specifier: workspace:*
         version: link:../..
 
   examples/custom-ui:
     dependencies:
-      '@samunohito/vite-blog':
+      '@samunohito/emblenote':
         specifier: workspace:*
         version: link:../..
 
   examples/minimal:
     dependencies:
-      '@samunohito/vite-blog':
+      '@samunohito/emblenote':
         specifier: workspace:*
         version: link:../..
 
