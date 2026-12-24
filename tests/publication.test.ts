@@ -36,8 +36,12 @@ async function createSite() {
   const { root, write } = await createTempDir()
   await write('index.html', '<html><head><title>Host</title></head><body></body></html>')
   await write(`posts/${LIVE_SLUG}.md`, '# A & B\n\n公開')
+  // サブフォルダの原稿は読み込まれないので、公開設定がなくても配信されない。
   await write('posts/drafts/2026-03-01-hidden.md', '# draft-secret\n\ndraft-secret')
-  await write('posts/2026-03-02-draft.md', '---\npublished: false\ntags: [draft-secret]\n---\n# draft-secret')
+  await write(
+    'posts/2026-03-02-draft.md',
+    '---\npublished: false\ntags: [draft-secret]\n---\n# draft-secret\n\ndraft-secret',
+  )
   await write(
     `posts/${SCHEDULED_SLUG}.md`,
     `---
@@ -375,7 +379,7 @@ test('Tailwindを使うサンプルのCSSで、未公開の記事のクラス名
   await write('app.css', await readFile('examples/custom-ui/app.css', 'utf8'))
   await write('main.js', "import './app.css'\ndocument.body.className = 'bg-[url(/host.png)]'")
   await write('index.html', '<html><head></head><body><script type="module" src="/main.js"></script></body></html>')
-  await write('posts/drafts/2026-02-01-hidden.md', '# 下書き\n\n`bg-[url(/draft-secret.png)]`')
+  await write('posts/2026-02-02-draft.md', '---\npublished: false\n---\n# 下書き\n\n`bg-[url(/draft-secret.png)]`')
   await write(
     'posts/2026-02-01-timed.md',
     '---\npublishedAt: 2099-02-01 12:00\n---\n# 予約\n\n`bg-[url(/scheduled-secret.png)]`',

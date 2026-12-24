@@ -4,27 +4,32 @@ import { createTempDir } from './temp-dir.js'
 
 const options: LoadOptions = { statuses: ['published'], now: 0, timeZone: 'UTC' }
 
-test('指定した公開状態の記事だけを読み込む', async () => {
+test('公開状態を front matter から決め、指定した状態の記事だけを読み込む', async () => {
   const { root, write } = await createTempDir()
   await write('2026-01-01-live.md', '# Live')
   await write('2026-02-01-draft.md', '---\npublished: false\n---\n# Draft')
   await write('2026-03-01-timed.md', '---\npublishedAt: 2099-01-01 00:00\n---\n# Timed')
-  await write('drafts/2026-04-01-hidden.md', '# Hidden')
   // 下書きの公開日時は、予約として扱わない。
-  await write('drafts/2026-05-01-timed.md', '---\npublishedAt: 2099-01-01 00:00\n---\n# Hidden')
+  await write('2026-04-01-both.md', '---\npublished: false\npublishedAt: 2099-01-01 00:00\n---\n# Both')
 
   const load = async (...statuses: LoadOptions['statuses']) =>
     (await loadPosts(root, { ...options, statuses })).map(({ slug, status }) => [slug, status]).sort()
 
   const published = ['2026-01-01-live', 'published']
   const scheduled = ['2026-03-01-timed', 'scheduled']
-  const drafts = ['2026-02-01-draft', 'drafts/2026-04-01-hidden', 'drafts/2026-05-01-timed'].map((slug) => [
-    slug,
-    'draft',
-  ])
+  const drafts = ['2026-02-01-draft', '2026-04-01-both'].map((slug) => [slug, 'draft'])
   expect(await load('published')).toEqual([published])
   expect(await load('published', 'scheduled')).toEqual([published, scheduled])
   expect(await load('published', 'scheduled', 'draft')).toEqual([published, scheduled, ...drafts].sort())
+})
+
+// 以前は drafts/ の原稿を下書きとして扱っていた。残っていても、公開も表示もしない。
+test('サブフォルダの原稿は読み込まない', async () => {
+  const { root, write } = await createTempDir()
+  await write('2026-01-01-live.md', '# Live')
+  await write('drafts/2026-02-01-hidden.md', '# Hidden')
+  const posts = await loadPosts(root, { ...options, statuses: ['published', 'scheduled', 'draft'] })
+  expect(posts.map(({ slug }) => slug)).toEqual(['2026-01-01-live'])
 })
 
 test('曲のURLを解決できなくても、記事を読み込んで通常のリンクとして残す', async () => {

@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs'
 import { basename, dirname, join, resolve, sep } from 'node:path'
 import type { ResolvedConfig } from 'vite'
-import { DRAFTS, isMarkdownFile } from '../markdown/load-posts.js'
+import { isMarkdownFile } from '../markdown/load-posts.js'
 
 // 原稿や予約記事が、公開されたり消されたりする設定を拒否する。
 // Viteはシンボリックリンクをたどって読み書きするため、書かれたパスと実体の両方で調べる。
@@ -19,9 +19,8 @@ export function assertSafeOutput(config: ResolvedConfig, postsDir: string, sched
   }
 
   // Viteはビルドの前に出力先を空にするため、重なると原稿が消える。
-  const { articleDirs, articleFiles } = getArticlePaths(postsDir)
-  const sources = [...articleDirs, privateDir, ...articleFiles].flatMap(withRealPath)
-  const parents = articleDirs.flatMap(withRealPath)
+  const sources = [postsDir, privateDir, ...listArticleFiles(postsDir)].flatMap(withRealPath)
+  const parents = withRealPath(postsDir)
   for (const dir of getOutputDirs(config)) {
     const isSafe = withRealPath(dir).every(
       (path) => !sources.some((source) => isInside(path, source)) && !parents.some((parent) => isInside(parent, path)),
@@ -32,18 +31,17 @@ export function assertSafeOutput(config: ResolvedConfig, postsDir: string, sched
 
 /**
  * publicDir のように、リンク先も含めてそのまま公開されるフォルダを調べる。
- * 原稿のフォルダの中でも、下書き以外なら置いてよい。
+ * 原稿のフォルダの中でも、原稿そのものを含まなければ置いてよい。
  */
 export function assertSafePublic(publicDir: string, postsDir: string, scheduleFile: string) {
-  const { articleDirs, draftsDir, articleFiles } = getArticlePaths(postsDir)
   const privateDir = dirname(scheduleFile)
-  const sourceDirs = [...articleDirs, privateDir].flatMap(withRealPath)
-  const secretDirs = [draftsDir, privateDir].flatMap(withRealPath)
-  const articleFileIds = new Set(articleFiles.map(getFileId))
+  const sourceDirs = [postsDir, privateDir].flatMap(withRealPath)
+  const privateDirs = withRealPath(privateDir)
+  const articleFileIds = new Set(listArticleFiles(postsDir).map(getFileId))
   for (const publicPath of walk(publicDir)) {
     const isSafe = withRealPath(publicPath).every(
       (path) =>
-        !sourceDirs.some((source) => isInside(path, source)) && !secretDirs.some((parent) => isInside(parent, path)),
+        !sourceDirs.some((source) => isInside(path, source)) && !privateDirs.some((parent) => isInside(parent, path)),
     )
     const fileId = getFileId(publicPath)
     if (!isSafe || (fileId && articleFileIds.has(fileId))) {
@@ -54,13 +52,11 @@ export function assertSafePublic(publicDir: string, postsDir: string, scheduleFi
 
 /** 監視すると原稿の変更に気づけるパス。リンク元だけの変更は、フォルダを監視しても分からない。 */
 export function getWatchPaths(postsDir: string) {
-  return [postsDir, ...getArticlePaths(postsDir).articleFiles].flatMap(withRealPath)
+  return [postsDir, ...listArticleFiles(postsDir)].flatMap(withRealPath)
 }
 
-function getArticlePaths(postsDir: string) {
-  const draftsDir = resolve(postsDir, DRAFTS)
-  const articleDirs = [postsDir, draftsDir]
-  return { articleDirs, draftsDir, articleFiles: articleDirs.flatMap((dir) => listFiles(dir).filter(isMarkdownFile)) }
+function listArticleFiles(postsDir: string) {
+  return listFiles(postsDir).filter(isMarkdownFile)
 }
 
 /** 全環境の出力先を絶対パスで返す。 */

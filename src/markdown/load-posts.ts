@@ -20,8 +20,7 @@ export type LoadOptions = {
 }
 
 const EXTENSION = '.md'
-export const DRAFTS = 'drafts/'
-const SLUG = /^(?:drafts\/)?(\d{4}-\d\d-\d\d)-[a-z0-9][a-z0-9-]*$/
+const SLUG = /^(\d{4}-\d\d-\d\d)-[a-z0-9][a-z0-9-]*$/
 
 export function isMarkdownFile(name: string) {
   return name.endsWith(EXTENSION)
@@ -30,7 +29,7 @@ export function isMarkdownFile(name: string) {
 export async function loadPosts(dir: string, options: LoadOptions): Promise<Article[]> {
   const articles: Article[] = []
   const usedIds = new Set<string>()
-  for (const file of await listMarkdownFiles(dir, options.statuses.includes('draft'))) {
+  for (const file of (await readdir(dir)).filter(isMarkdownFile).sort()) {
     try {
       const source = await readFile(join(dir, file), 'utf8')
       const article = await parseArticle(file, source, usedIds, options)
@@ -42,15 +41,6 @@ export async function loadPosts(dir: string, options: LoadOptions): Promise<Arti
   return articles.sort(sortPosts)
 }
 
-async function listMarkdownFiles(dir: string, includeDrafts: boolean) {
-  const names = await readdir(dir)
-  if (includeDrafts && names.includes('drafts')) {
-    const drafts = await readdir(join(dir, 'drafts'))
-    names.push(...drafts.map((name) => DRAFTS + name))
-  }
-  return names.filter(isMarkdownFile).sort()
-}
-
 /** statuses に含まれない記事は undefined を返す。 */
 async function parseArticle(
   file: string,
@@ -59,7 +49,7 @@ async function parseArticle(
   { now, timeZone, statuses, music }: LoadOptions,
 ): Promise<Article | undefined> {
   const { meta, content } = splitFrontMatter(source)
-  const isDraft = file.startsWith(DRAFTS) || meta.published === false
+  const isDraft = meta.published === false
   // 書きかけの下書きでビルドが止まらないよう、形式を検証する前に除く。
   if (isDraft && !statuses.includes('draft')) return
 
