@@ -4,7 +4,8 @@
 
 - **CI の pnpm**: `pnpm/action-setup` は v6.1.0 から pnpm 12 に対応する。追加・更新する Action はコミットSHAで固定し、版をコメントに書く。触らない Action は報告にとどめる。
 - **配布物の検査**: 作業ツリーではなく、`pnpm pack` で作った tgz を調べる。`attw` を使うなら `--profile esm-only` を付け、`./style.css` を除外する。`attw --pack` は pnpm では使わない。
-- **初公開の前に決めること**: 現状、`keywords`（`vite-plugin`）と `engines` がない。npm の Trusted Publishing は、パッケージが npm に存在しないと設定できないので、最初の版だけは手元から公開する。設定は、作ってから2日以内に公開が成功しないと失効する。
+- **package.json の未設定項目**: 現状、`keywords`（`vite-plugin`）と `engines` がない。
+- **Trusted Publisher の登録**: npm 側の設定は、作ってから2日以内に公開が成功しないと失効する。作り直すときは、次の版を公開する直前に行う。
 - **公開のワークフロー**: `release.yml` は、判定、版上げ、確認、梱包、公開をジョブに分け、`id-token: write` を公開のジョブだけに付けている。npm は `release.yml` というファイル名、`npm` という Environment 名、`repository.url` を照合し、不一致でも設定は通って、公開で初めて失敗する。リポジトリが private の間は provenance が付かない（公開自体はできる）。
 - **changesets の設定**: `pnpm-workspace.yaml` の `packages` から `.` を消すと、ルートが公開対象から外れ、エラーなしで何も公開されなくなる。`pnpm exec changeset publish-plan` で確かめられる。`.changeset/config.json` の `format` を既定の `auto` に戻すと、存在しないコマンド `pnpm exec @biomejs/biome` で整形しようとして、`changeset add` と `changeset version` が失敗する。
 - **任意の依存**: `@napi-rs/canvas` とフォントは任意なので、`src/og` は動的 import のまま保ち、その型を他の入口の公開型に出さない。このリポジトリには両方が入っているため、ここで動いても利用者の環境で動く証拠にはならない。
