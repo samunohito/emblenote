@@ -1,6 +1,6 @@
 # Emblenote
 
-既存のReactアプリにMarkdownブログを追加するViteプラグインとReactコンポーネントです。DBや外部サービスは不要です。React 19、Vite 8、Node.js 26で検証しています。現在は公開前の0.1.0です。
+既存のReactアプリにMarkdownブログを追加するViteプラグインとReactコンポーネントです。DBや外部サービスは不要です。React 19、Vite 8、Node.js 26で検証しています。
 
 ## ローカルで試す
 
@@ -20,7 +20,7 @@ pnpm exec vite examples/minimal
 
 ## 既存のViteアプリに導入する
 
-このリポジトリで `pnpm pack` を実行し、導入先で `pnpm add /path/to/samunohito-emblenote-0.1.0.tgz` を実行します。ESMのVite設定にプラグインを追加します。
+`pnpm add @samunohito/emblenote` を実行し、ESMのVite設定にプラグインを追加します。
 
 ```ts
 import { defineConfig } from 'vite'
@@ -222,5 +222,24 @@ pnpm exec playwright install chromium --only-shell
 pnpm e2e
 pnpm pack
 ```
+
+### リリース
+
+利用者に影響する変更には `pnpm changeset` で変更の記録を付け、同じ PR に含めます。main に入ると次の順で公開されます。
+
+1. 変更の記録が残っていれば、版と `CHANGELOG.md` を更新する PR「Version Packages」が作られます（更新もされます）。
+2. その PR をマージすると、CI と同じ確認を通したうえで npm に公開し、タグと GitHub Release を作ります。
+
+「Version Packages」の CI は承認待ちで止まります。PR の画面で「Approve workflows to run」を押すと動きます。
+
+npm の認証には Trusted Publishing（OIDC）を使い、トークンは保存しません。次の設定が前提です。
+
+| 場所 | 設定 |
+| --- | --- |
+| GitHub の Settings → Actions → General | 「Allow GitHub Actions to create and approve pull requests」を有効にする。無効だと PR を作れない |
+| GitHub の Settings → Environments | `npm` を作り、使えるブランチを `main` に限定する |
+| npm のパッケージ設定 → Trusted Publisher | リポジトリ、ワークフロー `release.yml`、Environment `npm` を登録し、`npm publish` を許可する |
+
+ワークフローのファイル名や Environment の名前を変えるときは、npm 側の設定も作り直してください。
 
 MIT License

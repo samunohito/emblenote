@@ -2,4 +2,6 @@ allowBuilds:
   esbuild: true
   workerd: true
 packages:
+  # pnpm はルートを常に含めるが、changesets はここに無いとルートを公開対象と見なさない。
+  - .
   - examples/*
