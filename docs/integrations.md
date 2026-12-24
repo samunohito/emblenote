@@ -49,6 +49,41 @@ pnpm exec wrangler dev --local
 
 `music: true` を指定すると単独行のSoundCloud・SunoのHTTPS URLをプレイヤーに置換します。短縮リンクとSoundCloudの曲ID解決では開発・ビルド時に外部通信します。解決できない場合はリンクを残します。通常の画像リンクなど、記事で明示した外部コンテンツはブラウザで読み込まれます。
 
+## URLの埋め込み
+
+本文直下にあるURLだけの段落を、好きな部品に置き換えられます。`markdown` の `embeds` に、URLのパターンと部品の組を並べます。次はSoundCloud、Suno、YouTubeのプレイヤーを表示する例です。
+
+```tsx
+import { Blog, type EmbedProps, type MarkdownOptions } from '@samunohito/emblenote/react'
+
+const SoundCloud = ({ url, match }: EmbedProps) => (
+  <iframe title={url} width="100%" height={166}
+    src={`https://w.soundcloud.com/player/?url=${encodeURIComponent(`https://soundcloud.com/${match[1]}`)}`} />
+)
+const Suno = ({ url, match }: EmbedProps) => (
+  <iframe title={url} width="100%" height={166} src={`https://suno.com/embed/${match[1]}`} />
+)
+const YouTube = ({ url, match }: EmbedProps) => (
+  <iframe title={url} style={{ width: '100%', aspectRatio: '16 / 9' }} allowFullScreen
+    referrerPolicy="strict-origin-when-cross-origin" src={`https://www.youtube.com/embed/${match[1]}`} />
+)
+
+const markdown: MarkdownOptions = {
+  embeds: [
+    { pattern: /^https:\/\/(?:www\.|m\.)?soundcloud\.com\/([\w-]+\/[\w-]+)\/?(?:\?.*)?$/, component: SoundCloud },
+    { pattern: /^https:\/\/(?:www\.)?suno\.com\/song\/([\w-]+)\/?(?:\?.*)?$/, component: Suno },
+    { pattern: /^https:\/\/(?:www\.youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/)([\w-]+)/, component: YouTube },
+  ],
+}
+
+export const BlogPage = () => <Blog markdown={markdown} />
+```
+
+- 記事にはURLを1つずつ、前後に空行を入れて書きます。続けて書くと1つの段落になり、置き換わりません。
+- 先頭のパターンから調べ、最初に一致した部品を使います。自作のカードなども同じ形で指定できます。一致しないURLは通常のリンクになります。
+- `on.soundcloud.com` や `suno.com/s/` などの短縮リンクは展開しません。曲のページのURLを書いてください。
+- `markdown` は例のようにコンポーネントの外で定義します。描画のたびに作り直すと、再生中のプレイヤーが止まります。
+
 ## コメントとリアクション
 
 Giscusを使う場合の例です。利用者側で @giscus/react を追加し、対象リポジトリの設定値に置き換えます。
