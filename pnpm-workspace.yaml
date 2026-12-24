@@ -5,3 +5,7 @@ packages:
   # pnpm はルートを常に含めるが、changesets はここに無いとルートを公開対象と見なさない。
   - .
   - examples/*
+# Renovate がロックファイルを作り直すときも、公開から7日経った版を優先する。
+minimumReleaseAge: 10080
+# 指定範囲を満たす版がすべて7日未満なら、その中から選ぶ。
+minimumReleaseAgeStrict: false
