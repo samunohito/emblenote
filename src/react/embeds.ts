@@ -30,13 +30,14 @@ export function markEmbeds(embeds: Embed[]) {
     const source = String(file)
     // 引用やリストの中を対象にしないよう、本文直下だけを見る。
     for (const node of tree.children) {
-      if (node.type !== 'paragraph' || node.children.length !== 1 || !node.position) continue
-      const [link] = node.children
-      if (link.type !== 'link') continue
-      // [URL](URL) も同じ構文木になるので、原稿の文字列と比べて区別する。
-      const text = source.slice(node.position.start.offset, node.position.end.offset).trim()
-      if (text !== link.url || !findEmbed(embeds, link.url)) continue
-      node.data = { ...node.data, hName: EMBED_TAG, hProperties: { url: link.url } }
+      if (node.type !== 'paragraph' || !node.position) continue
+      const link = node.children.find((child) => child.type === 'link')
+      // [URL](URL) も同じ構文木になり、全角空白は別の文字として残るので、原稿の文字列で判定する。
+      const url = source.slice(node.position.start.offset, node.position.end.offset).trim()
+      // GFMは末尾の _ をリンクに含めないが、動画の共有URLなどでは _ で終わることがある。
+      if (!link || url.replace(/_+$/, '') !== link.url.replace(/_+$/, '')) continue
+      if (!findEmbed(embeds, url)) continue
+      node.data = { ...node.data, hName: EMBED_TAG, hProperties: { url } }
     }
   }
 }

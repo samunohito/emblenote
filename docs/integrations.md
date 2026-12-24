@@ -72,7 +72,7 @@ const markdown: MarkdownOptions = {
   embeds: [
     { pattern: /^https:\/\/(?:www\.|m\.)?soundcloud\.com\/([\w-]+\/[\w-]+)\/?(?:\?.*)?$/, component: SoundCloud },
     { pattern: /^https:\/\/(?:www\.)?suno\.com\/song\/([\w-]+)\/?(?:\?.*)?$/, component: Suno },
-    { pattern: /^https:\/\/(?:www\.youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/)([\w-]+)/, component: YouTube },
+    { pattern: /^https:\/\/(?:(?:www\.|m\.)?youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/)([\w-]+)/, component: YouTube },
   ],
 }
 

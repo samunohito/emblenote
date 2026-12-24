@@ -841,9 +841,17 @@ test.each([
   expect(container.textContent).toMatch(/song|a\.test/)
 })
 
-test.each(['https://a.test/x?b=1&c=2#d', 'https://a.test/日本'])('%s を原稿のまま部品に渡す', (url) => {
-  renderBody(url)
-  expect(screen.getByTestId('embed').dataset.url).toBe(url)
+test.each(['https://a.test/x?b=1&c=2#d', 'https://a.test/日本', 'https://a.test/a_b_'])(
+  '%s を原稿のまま部品に渡す',
+  (url) => {
+    renderBody(url)
+    expect(screen.getByTestId('embed').dataset.url).toBe(url)
+  },
+)
+
+test('前後に全角空白があるURLも部品に置き換える', () => {
+  renderBody('\u3000https://a.test/x\u3000')
+  expect(screen.getByTestId('embed').dataset.url).toBe('https://a.test/x')
 })
 
 test('複数のパターンに一致するURLには、先に書いた部品を使う', () => {
