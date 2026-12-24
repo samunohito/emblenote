@@ -262,23 +262,6 @@ export function CustomArticle({ post }: { post: Article }) {
 
 `ArticleBody` 単体では見出し ID に `post.headings` の値を使います。同じ画面で複数の本文を表示する場合は、表示ごとに異なる `headingIdPrefix` を指定します。独自の目次にも同じ接頭辞を付けてください。
 
-<details>
-<summary>旧版の tgz から移行する場合</summary>
-
-`useBlogPost` の引数には `post.slug` を渡してください。固定 ID を渡しても型検査は通りますが、該当するスラッグがなければ404になり、他の記事のスラッグと一致すればその記事を取得します。
-
-| 以前の指定 | 現在の指定 |
-| --- | --- |
-| `postId` と `onNavigate` | `router` の `pathname` と `navigate` |
-| `useBlogSearch` | `useBlogList` |
-| 本文タグの `components` と `classNames` | `markdown.components` と `markdown.classNames` |
-| SearchInput の `search`、Pagination の `setPage` | `onChange`、`onPageChange` |
-| `time`、`draft` と `scheduled` | `publishedAt` と `status` |
-
-`/core`、`/embeds`、`/og` は内部用になりました。`Post` と `Article` は `/react`、`Schedule` は `/cloudflare` から読み込めます。記事 JSON と予約データは同じ版で再ビルドしてください。
-
-</details>
-
 ## ローカルで試す
 
 サンプルはリポジトリの `examples/` にあります。リポジトリにアクセスできる場合は、Node.js 26 と pnpm 12 で次のように起動できます。
