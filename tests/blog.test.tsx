@@ -10,6 +10,7 @@ import {
   Blog,
   type BlogComponents,
   BlogProvider,
+  type EmbedProps,
   type MarkdownOptions,
   useBlog,
   useBlogList,
@@ -27,7 +28,6 @@ const article: Article = {
   description: '',
   body: '## Title 2\n\nParagraph\n\n<script>alert(1)</script>',
   headings: [{ level: 2, text: 'Title 2', id: 'abc', line: 1 }],
-  players: {},
 }
 const summary = { date: '2026-01-01', status: 'published', tags: [], category: 'Development' }
 const posts = [
@@ -782,31 +782,20 @@ test('ホストと同名の見出しでも、その記事の目次と本文のID
   expect(document.getElementById('abc')?.textContent).toBe('ホスト')
 })
 
-test('同じサービスの曲をフレーム名とリンク名で区別できる', async () => {
-  const song = (id: string) => ({ service: 'Suno', url: 'https://suno.com/song/' + id })
-  const post = {
-    ...article,
-    body: song('one').url + '\n\n' + song('two').url,
-    players: { 1: song('one'), 3: song('two') },
-  }
-  vi.stubGlobal('fetch', async (url: string) => Response.json(url.endsWith('posts.json') ? [post] : post))
-  const { container } = render(<Blog router={routerAt('/blog/post')} />)
-  await screen.findByText('Title')
-  expect(new Set(Array.from(container.querySelectorAll('iframe'), (frame) => frame.title)).size).toBe(2)
-  const links = screen.getAllByRole('link', { name: /Suno/ })
-  expect(links).toHaveLength(2)
-  expect(links[0].getAttribute('aria-label') ?? links[0].textContent).not.toBe(
-    links[1].getAttribute('aria-label') ?? links[1].textContent,
-  )
-})
-
 test('独自の画面でもProviderなしで本文の見出しとプレイヤーを描画できる', () => {
   const post: Article = {
     ...article,
-    body: '## Title 2\n\nhttps://suno.com/song/demo',
-    players: { 3: { service: 'Suno', url: 'https://suno.com/song/demo' } },
+    body: '## Title 2\n\nhttps://a.test/demo',
   }
-  const markdown = { classNames: { h2: 'section' } }
+  const markdown: MarkdownOptions = {
+    classNames: { h2: 'section' },
+    embeds: [
+      {
+        pattern: /^https:\/\/a\.test\/(.+)$/,
+        component: ({ match }) => <iframe title="player" src={`https://a.test/embed/${match[1]}`} />,
+      },
+    ],
+  }
   const body = (post: Article) => (
     <ArticleBody post={post} headingLevel={2} markdown={markdown} headingIdPrefix="custom-" />
   )
@@ -815,9 +804,77 @@ test('独自の画面でもProviderなしで本文の見出しとプレイヤー
   expect(heading.id).toBe('custom-abc')
   expect(heading.className).toBe('section')
   const player = container.querySelector('iframe')
-  expect(player?.src).toBe('https://suno.com/embed/demo')
+  expect(player?.src).toBe('https://a.test/embed/demo')
   rerender(body({ ...post }))
   expect(container.querySelector('iframe')).toBe(player)
+})
+
+const Embedded = ({ url, match }: EmbedProps) => (
+  <div data-testid="embed" data-url={url}>
+    {match[1]}
+  </div>
+)
+const embeds: MarkdownOptions['embeds'] = [{ pattern: /^https:\/\/a\.test\/(.+)$/, component: Embedded }]
+
+function renderBody(body: string, markdown: MarkdownOptions = { embeds }) {
+  return render(<ArticleBody post={{ ...article, headings: [], body }} markdown={markdown} />)
+}
+
+test('パターンに一致するURLだけの段落を、段落ごと部品に置き換える', () => {
+  const { container } = renderBody('https://a.test/x\n\n  https://a.test/y  \n\nhttps://b.test/z')
+  expect(screen.getAllByTestId('embed').map((node) => node.textContent)).toEqual(['x', 'y'])
+  expect(container.querySelector('p [data-testid=embed]')).toBeNull()
+  expect(screen.getByRole('link').getAttribute('href')).toBe('https://b.test/z')
+})
+
+test.each([
+  ['文字を付けたリンク', '[song](https://a.test/x)'],
+  ['URLを文字にしたリンク', '[https://a.test/x](https://a.test/x)'],
+  ['文中のURL', '詳細は https://a.test/x'],
+  ['続けて書いた2つのURL', 'https://a.test/x\nhttps://a.test/y'],
+  ['引用', '> https://a.test/x'],
+  ['リスト', '- https://a.test/x\n\n- b'],
+  ['コード', '    https://a.test/x'],
+])('%sは部品に置き換えない', (_, body) => {
+  const { container } = renderBody(body)
+  expect(screen.queryByTestId('embed')).toBeNull()
+  expect(container.textContent).toMatch(/song|a\.test/)
+})
+
+test.each(['https://a.test/x?b=1&c=2#d', 'https://a.test/日本', 'https://a.test/a_b_'])(
+  '%s を原稿のまま部品に渡す',
+  (url) => {
+    renderBody(url)
+    expect(screen.getByTestId('embed').dataset.url).toBe(url)
+  },
+)
+
+test('前後に全角空白があるURLも部品に置き換える', () => {
+  renderBody('\u3000https://a.test/x\u3000')
+  expect(screen.getByTestId('embed').dataset.url).toBe('https://a.test/x')
+})
+
+test('複数のパターンに一致するURLには、先に書いた部品を使う', () => {
+  renderBody('https://a.test/x', { embeds: [...embeds, { pattern: /./, component: () => <hr /> }] })
+  expect(screen.getByTestId('embed')).toBeTruthy()
+  expect(screen.queryByRole('separator')).toBeNull()
+})
+
+test('gフラグ付きのパターンでも、一致するURLをすべて置き換える', () => {
+  renderBody('https://a.test/x\n\nhttps://a.test/y', {
+    embeds: [{ pattern: /^https:\/\/a\.test\/(.+)$/g, component: Embedded }],
+  })
+  expect(screen.getAllByTestId('embed').map((node) => node.textContent)).toEqual(['x', 'y'])
+})
+
+test('段落とリンクの差し替えは、一致しないURLにだけ適用する', () => {
+  const { container } = renderBody('https://a.test/x\n\nhttps://b.test/z', {
+    embeds,
+    classNames: { p: 'text' },
+    components: { a: ({ href }) => <button type="button">{href}</button> },
+  })
+  expect(container.querySelectorAll('p.text')).toHaveLength(1)
+  expect(screen.getAllByRole('button').map((node) => node.textContent)).toEqual(['https://b.test/z'])
 })
 
 test('同じ記事を同時に複数描画しても各目次が自身の見出しを指す', async () => {

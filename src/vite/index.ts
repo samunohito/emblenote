@@ -26,8 +26,6 @@ export type BlogOptions = {
   directory?: string
   /** オフセットのない公開日時を解釈するタイムゾーン。既定は `Asia/Tokyo`。 */
   timeZone?: string
-  /** 単独行のSoundCloud・SunoのHTTPS URLをプレイヤーに変換する。既定は `false`。開発・ビルド時に外部通信する場合がある。 */
-  music?: boolean
   /**
    * `image` 未指定の記事にOGP画像を生成する。既定は `false`。
    * 有効にするには `@napi-rs/canvas` と `@expo-google-fonts/noto-sans-jp` が必要。
@@ -62,7 +60,6 @@ export function blog(options: BlogOptions = {}): Plugin {
       statuses,
       now,
       timeZone: options.timeZone ?? 'Asia/Tokyo',
-      music: options.music,
     })
 
   return {
@@ -137,7 +134,7 @@ export function blog(options: BlogOptions = {}): Plugin {
         const entry = bundle['index.html']
         if (entry?.type !== 'asset' || typeof entry.source !== 'string') throw Error('emblenote requires index.html')
 
-        // 出力が複数あると、出力ごとに呼ばれる。途中で公開時刻を過ぎたり、曲情報の取得に失敗したりしても、
+        // 出力が複数あると、出力ごとに呼ばれる。途中で公開時刻を過ぎたり、原稿が変わったりしても、
         // 出力どうしの内容が食い違わないよう、ビルドが終わるまで同じ読み込み結果を使う。
         currentBuild ??= {}
         const build = currentBuild

@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test, vi } from 'vitest'
+import { expect, test } from 'vitest'
 import { type LoadOptions, loadPosts } from '../src/markdown/load-posts.js'
 import { createTempDir } from './temp-dir.js'
 
@@ -32,16 +32,6 @@ test('サブフォルダの原稿は読み込まない', async () => {
   expect(posts.map(({ slug }) => slug)).toEqual(['2026-01-01-live'])
 })
 
-test('曲のURLを解決できなくても、記事を読み込んで通常のリンクとして残す', async () => {
-  vi.stubGlobal('fetch', async () => new Response(null, { status: 500 }))
-  onTestFinished(() => void vi.unstubAllGlobals())
-  const { root, write } = await createTempDir()
-  await write('2026-01-01-song.md', '# Song\n\nhttps://soundcloud.com/a/b\n\nhttps://suno.com/song/abcd')
-
-  const [article] = await loadPosts(root, { ...options, music: true })
-  expect(article.players).toEqual({ 4: { service: 'Suno', url: 'https://suno.com/song/abcd' } })
-})
-
 test('値が空欄の項目は、省略したものとして扱う', async () => {
   const { root, write } = await createTempDir()
   await write('2026-01-01-blank.md', '---\ncategory:\nimage:\ntags:\ndescription:\npublishedAt:\nid:\n---\n# Blank')
@@ -49,7 +39,7 @@ test('値が空欄の項目は、省略したものとして扱う', async () =>
   expect(JSON.parse(JSON.stringify(article))).toEqual({
     ...{ id: '2026-01-01-blank', slug: '2026-01-01-blank', title: 'Blank', date: '2026-01-01' },
     ...{ publishedAt: Date.parse('2026-01-01T00:00:00Z'), status: 'published', description: '', tags: [] },
-    ...{ body: '', headings: [], players: {} },
+    ...{ body: '', headings: [] },
   })
 })
 

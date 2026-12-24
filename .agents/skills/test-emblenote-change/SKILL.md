@@ -1,6 +1,6 @@
 ---
 name: test-emblenote-change
-description: Emblenote のテストを追加・修正するとき、または落ちたテストを調べるときに使う。tests/ の Vitest、e2e/ の Playwright、予約公開の時刻境界、未公開記事の混入検査、外部サービスのURL解決、Worker の実ランタイム確認が対象。
+description: Emblenote のテストを追加・修正するとき、または落ちたテストを調べるときに使う。tests/ の Vitest、e2e/ の Playwright、予約公開の時刻境界、未公開記事の混入検査、Worker の実ランタイム確認が対象。
 ---
 
 # テスト
@@ -15,7 +15,7 @@ description: Emblenote のテストを追加・修正するとき、または落
 | ブラウザでの操作 | `e2e/blog.spec.ts` |
 
 - 振る舞いを日本語の文で書いた `test` を並べ、分類のためだけに `describe` で囲まない。Playwright で `test.use` の範囲を限定するときは `test.describe` を使う。
-- 自作のモジュールは `vi.mock` で置き換えない。実ファイル（`tests/temp-dir.ts` の `createTempDir`）と実際の `build()` を使い、`now`、`timeZone`、`assets`、`resolve` は引数で渡す。差し替えるのは `fetch` などの外部との境界だけにする。
+- 自作のモジュールは `vi.mock` で置き換えない。実ファイル（`tests/temp-dir.ts` の `createTempDir`）と実際の `build()` を使い、`now`、`timeZone`、`assets` は引数で渡す。差し替えるのは `fetch` などの外部との境界だけにする。
 - 外部サービスには、調査や確認のためでも接続しない。応答の形は実装と公式資料から決め、実物と照合していないことを報告する。
 
 ## 未公開記事の混入
@@ -29,10 +29,6 @@ description: Emblenote のテストを追加・修正するとき、または落
 5. 下書きと予約記事の目印は別の文字列にする。下書きの目印が、`.emblenote/schedule.json` にも、公開前後のどの Worker の応答にも含まれないことを確かめる。件数だけでは、下書きの題名がほかの項目に混ざっても通る。新しい一時ディレクトリで `cloudflare` を使わずにビルドし、`schedule.json` が作られないことも確かめる。
 
 これらの条件を緩めないと通らないときは、作業を止めて確認する。
-
-## 失敗を握りつぶす処理
-
-`loadPosts` は、曲のURLを解決できないときに例外を捨て、通常のリンクとして残す。`src/embeds` を変えるときやテストを足すときは、`resolveRecording` 単体に加えて、`music: true` で解決に失敗しても記事が読み込まれ、失敗したURLの行が `players` に入らないことを確かめる。
 
 ## 環境の注意
 

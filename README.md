@@ -131,7 +131,6 @@ tags: [React, Vite]
 | `directory` | `'posts'` | 原稿フォルダ。相対パスは Vite の `root` が基準。出力先と重なるとエラー |
 | `timeZone` | `'Asia/Tokyo'` | オフセットのない公開日時のタイムゾーン |
 | `ogImage` | `false` | [OGP 画像を自動生成](docs/integrations.md#ogp画像とメディア)（追加パッケージが必要） |
-| `music` | `false` | [SoundCloud・Suno の埋め込み](docs/integrations.md#ogp画像とメディア)（開発・ビルド時に外部通信する場合あり） |
 | `cloudflare` | `false` | [Workers 用の予約データを生成](docs/integrations.md#cloudflare-workers) |
 
 ブログ用の HTML はアプリの `index.html` を元に生成し、`head` 直下のタイトル、説明、canonical、OGP、Twitter カードの情報を差し替えます。SSR ビルドと設定を共有する場合も、ブログ用のファイルはクライアントビルドでのみ生成します。
@@ -184,6 +183,8 @@ export function BlogPage() {
   )
 }
 ```
+
+`markdown` の `embeds` を使うと、URLだけの段落を音楽や動画のプレイヤーなどに置き換えられます。書き方は [URL の埋め込み](docs/integrations.md#urlの埋め込み)にあります。
 
 `components` と `markdown` は、例のようにコンポーネントの外で定義してください。描画のたびに作り直すと本文も作り直され、再生中のプレイヤーが止まります。
 
@@ -244,7 +245,7 @@ export function BlogPage() {
 
 ### 本文だけを表示する
 
-取得済みの `Article` を `ArticleBody` に渡せば、`BlogProvider` なしで本文を表示できます。見出し、GFM、音楽プレイヤー、`headingLevel`、`markdown` は標準 UI と同じ処理を使います。
+取得済みの `Article` を `ArticleBody` に渡せば、`BlogProvider` なしで本文を表示できます。見出し、GFM、URL の埋め込み、`headingLevel`、`markdown` は標準 UI と同じ処理を使います。
 
 ```tsx
 import { ArticleBody, type Article } from '@samunohito/emblenote/react'
@@ -260,23 +261,6 @@ export function CustomArticle({ post }: { post: Article }) {
 ```
 
 `ArticleBody` 単体では見出し ID に `post.headings` の値を使います。同じ画面で複数の本文を表示する場合は、表示ごとに異なる `headingIdPrefix` を指定します。独自の目次にも同じ接頭辞を付けてください。
-
-<details>
-<summary>旧版の tgz から移行する場合</summary>
-
-`useBlogPost` の引数には `post.slug` を渡してください。固定 ID を渡しても型検査は通りますが、該当するスラッグがなければ404になり、他の記事のスラッグと一致すればその記事を取得します。
-
-| 以前の指定 | 現在の指定 |
-| --- | --- |
-| `postId` と `onNavigate` | `router` の `pathname` と `navigate` |
-| `useBlogSearch` | `useBlogList` |
-| 本文タグの `components` と `classNames` | `markdown.components` と `markdown.classNames` |
-| SearchInput の `search`、Pagination の `setPage` | `onChange`、`onPageChange` |
-| `time`、`draft` と `scheduled` | `publishedAt` と `status` |
-
-`/core`、`/embeds`、`/og` は内部用になりました。`Post` と `Article` は `/react`、`Schedule` は `/cloudflare` から読み込めます。記事 JSON と予約データは同じ版で再ビルドしてください。
-
-</details>
 
 ## ローカルで試す
 
@@ -310,7 +294,6 @@ pnpm exec vite examples/minimal
 | --- | --- | --- |
 | core | 型と、一覧・検索・RSS の出力の定義（`list-outputs.ts`） | すべて |
 | markdown | 原稿の読み込みと検証 | Node.js |
-| embeds | SoundCloud・Suno の URL から曲情報への変換 | Node.js |
 | og | OGP 画像の描画 | Node.js |
 | vite | プラグイン本体。開発サーバーとビルド出力 | Node.js |
 | cloudflare | 予約記事を公開時刻から配信するハンドラー | Workers |

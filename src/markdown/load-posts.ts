@@ -2,8 +2,6 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { sortPosts } from '../core/posts.js'
 import type { Article, PostStatus } from '../core/types.js'
-import { findPlayers } from '../embeds/find-players.js'
-import { resolveRecording } from '../embeds/resolve-recording.js'
 import { extractExcerpt, extractHeadings, splitTitle } from './content.js'
 import { splitFrontMatter, validateFields } from './front-matter.js'
 import { parseTimestamp } from './parse-timestamp.js'
@@ -15,8 +13,6 @@ export type LoadOptions = {
   timeZone: string
   /** 読み込む記事の公開状態。含めなかった記事は結果に現れない。 */
   statuses: PostStatus[]
-  /** 単独行のSoundCloud・SunoのURLを曲情報に変換する */
-  music?: boolean
 }
 
 const EXTENSION = '.md'
@@ -32,7 +28,7 @@ export async function loadPosts(dir: string, options: LoadOptions): Promise<Arti
   for (const file of (await readdir(dir)).filter(isMarkdownFile).sort()) {
     try {
       const source = await readFile(join(dir, file), 'utf8')
-      const article = await parseArticle(file, source, usedIds, options)
+      const article = parseArticle(file, source, usedIds, options)
       if (article) articles.push(article)
     } catch (error) {
       throw new Error(`${file}: ${error}`)
@@ -42,12 +38,12 @@ export async function loadPosts(dir: string, options: LoadOptions): Promise<Arti
 }
 
 /** statuses に含まれない記事は undefined を返す。 */
-async function parseArticle(
+function parseArticle(
   file: string,
   source: string,
   usedIds: Set<string>,
-  { now, timeZone, statuses, music }: LoadOptions,
-): Promise<Article | undefined> {
+  { now, timeZone, statuses }: LoadOptions,
+): Article | undefined {
   const { meta, content } = splitFrontMatter(source)
   const isDraft = meta.published === false
   // 書きかけの下書きでビルドが止まらないよう、形式を検証する前に除く。
@@ -86,7 +82,5 @@ async function parseArticle(
     // YAMLの空欄は null になるので、省略したときと同じ値にそろえる。
     category: meta.category ?? undefined,
     image: meta.image ?? undefined,
-    // 解決できないURLは通常のリンクとして残す。
-    players: music ? await findPlayers(body, (url) => resolveRecording(url).catch(() => undefined)) : {},
   }
 }

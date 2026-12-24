@@ -45,17 +45,12 @@ export type ArticleHeading = {
   line: number
 }
 
-/** プレイヤー用の曲URL。SoundCloudでは埋め込みに使う曲IDも含む。 */
-export type Recording = { service: 'SoundCloud'; url: string; id: number } | { service: 'Suno'; url: string }
-
 /** 一覧用の情報に本文と描画用のデータを加えた記事。`ArticleBody` にそのまま渡せる。 */
 export type Article = Post & {
   /** フロントマターと先頭のタイトル行を除いたMarkdown本文。 */
   body: string
   /** 本文直下の見出しを出現順に並べたもの。引用やリスト内の見出しは含まない。 */
   headings: ArticleHeading[]
-  /** プレイヤーに置き換えるリンクの曲情報。キーは `body` の先頭を1とする行番号。 */
-  players: Record<number, Recording>
 }
 
 export type SearchEntry = { slug: string; text: string }
