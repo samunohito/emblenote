@@ -98,7 +98,6 @@ test.each([{ cloudflare: false }, { cloudflare: true }])(
       ...LIVE_POST,
       body: '\n公開',
       headings: [],
-      players: {},
     })
   },
 )
@@ -331,23 +330,18 @@ test('予約記事のHTMLが出力ごとに異なるなら、1つの出力でし
   await run(false)
 })
 
-test('同じビルドの出力どうしは、曲情報の取得結果も共有する', async () => {
+test('同じビルドの出力どうしは、途中で原稿が変わっても同じ記事を載せる', async () => {
   const root = await createSite()
-  await writeFile(
-    join(root, `posts/${SCHEDULED_SLUG}.md`),
-    '---\npublishedAt: 2099-02-01 12:00\n---\n# timed\n\nhttps://soundcloud.com/artist/track',
-  )
-  // 2回目以降の取得だけが失敗する、不安定な外部サービスを再現する。
-  const fetcher = vi.fn(async () => new Response(null, { status: 504 }))
-  const player = 'https://w.soundcloud.com/player/?url=https%3A%2F%2Fapi.soundcloud.com%2Ftracks%2F123'
-  fetcher.mockResolvedValueOnce(Response.json({ html: `<iframe src="${player}"></iframe>` }) as Response)
-  vi.stubGlobal('fetch', fetcher)
-  onTestFinished(() => void vi.unstubAllGlobals())
+  const post = join(root, 'posts/2026-01-01-shared.md')
+  await writeFile(post, '# before')
+  const rewrite = { name: 'rewrite', writeBundle: () => writeFile(post, '# after') }
   await build({
-    ...{ root, configFile: false, logLevel: 'silent', plugins: [blog({ cloudflare: true, music: true })] },
+    ...{ root, configFile: false, logLevel: 'silent', plugins: [blog(), rewrite] },
     build: { rolldownOptions: { output: [{ dir: join(root, 'dist/a') }, { dir: join(root, 'dist/b') }] } },
   })
-  expect(fetcher).toHaveBeenCalledTimes(1)
+  const read = (dir: string) => readFile(join(root, dir, 'blog/posts.json'), 'utf8')
+  expect(await read('dist/a')).toContain('before')
+  expect(await read('dist/b')).toBe(await read('dist/a'))
 })
 
 test('監視ビルドは、予約データを書き出しても再ビルドを繰り返さない', async () => {
@@ -458,7 +452,6 @@ test('Workerは予約記事を公開時刻から配信する', async () => {
       ...releasedPost,
       body: '\n## timed-heading\n\ntimed-body',
       headings: [{ id: 'section-1', level: 2, line: 2, text: 'timed-heading' }],
-      players: {},
     })
     const image = await get(imageKey, now)
     expect(image?.status).toBe(200)
@@ -518,7 +511,7 @@ test('Workerは、公開時刻を過ぎた予約記事だけを、それぞれ�
 test('Workerは、予約データに下書きが混ざっていても公開しない', async () => {
   const article = {
     ...{ id: 'x', slug: '2026-03-01-x', title: 'draft-secret', date: '2026-03-01', publishedAt: 0, status: 'draft' },
-    ...{ description: '', tags: [], body: 'draft-secret', headings: [], players: {} },
+    ...{ description: '', tags: [], body: 'draft-secret', headings: [] },
   }
   const site = { basePath: '/blog', title: 'Blog', siteUrl: 'https://blog.test' }
   // JSONは型を検査せずに読み込まれるので、型に合わない値も渡されうる。

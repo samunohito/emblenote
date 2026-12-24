@@ -47,7 +47,7 @@ pnpm exec wrangler dev --local
 
 `pnpm add -D @napi-rs/canvas @expo-google-fonts/noto-sans-jp` の後、Vite側で `ogImage: true` を指定すると image 未指定の記事に日本語対応の1200×630画像を生成します。
 
-`music: true` を指定すると単独行のSoundCloud・SunoのHTTPS URLをプレイヤーに置換します。短縮リンクとSoundCloudの曲ID解決では開発・ビルド時に外部通信します。解決できない場合はリンクを残します。通常の画像リンクなど、記事で明示した外部コンテンツはブラウザで読み込まれます。
+通常の画像リンクなど、記事で明示した外部コンテンツはブラウザで読み込まれます。
 
 ## URLの埋め込み
 

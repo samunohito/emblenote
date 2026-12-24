@@ -34,11 +34,11 @@
 - **一覧系の出力（`posts.json`、`search.json`、`feed.xml`）**: 名前と形式は `src/core/list-outputs.ts` に1か所だけ定義し、ビルド・開発サーバー・Worker がこれを使う。渡す記事の範囲は、上の約束に従って呼び出し側ごとに異なる。
 - **記事ごとの出力（HTML、JSON、OGP画像）**: ビルド（`src/vite/blog-files.ts`）、開発サーバー、Worker（`src/cloudflare/index.ts`）の3経路で、名前と形式をそろえる。JSONと画像のパス、ページのURLの解釈は `src/core/paths.ts` で共有する。開発サーバーは、JSON・画像を `src/vite/dev-server.ts`、HTML を `src/vite/index.ts` の `transformIndexHtml` が返す。
 - **`Article` への項目追加**: `src/core/posts.ts` の `toPost` は、列挙した項目だけを除く。何もしなければ `posts.json` で公開される。
-- **Markdown の構文**: 見出しIDとプレイヤーは行番号で対応付けている。`src/markdown/parser.ts` と `src/react/markdown-body.tsx` で同じ構文プラグインを使う。
+- **Markdown の構文**: 見出しIDは行番号で対応付けている。`src/markdown/parser.ts` と `src/react/markdown-body.tsx` で同じ構文プラグインを使う。
 
 ## 実行環境の境界
 
-`src/core`、`src/react`、`src/cloudflare` では Node.js の API（`node:*`、`Buffer`、`process`）を使わず、`markdown`、`embeds`、`og`、`vite` も import しない。全体を Node.js の型付きで検査しているため、違反してもコンパイルは通る。
+`src/core`、`src/react`、`src/cloudflare` では Node.js の API（`node:*`、`Buffer`、`process`）を使わず、`markdown`、`og`、`vite` も import しない。全体を Node.js の型付きで検査しているため、違反してもコンパイルは通る。
 
 ## 先に確認すること
 

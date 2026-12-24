@@ -131,7 +131,6 @@ tags: [React, Vite]
 | `directory` | `'posts'` | 原稿フォルダ。相対パスは Vite の `root` が基準。出力先と重なるとエラー |
 | `timeZone` | `'Asia/Tokyo'` | オフセットのない公開日時のタイムゾーン |
 | `ogImage` | `false` | [OGP 画像を自動生成](docs/integrations.md#ogp画像とメディア)（追加パッケージが必要） |
-| `music` | `false` | [SoundCloud・Suno の埋め込み](docs/integrations.md#ogp画像とメディア)（開発・ビルド時に外部通信する場合あり） |
 | `cloudflare` | `false` | [Workers 用の予約データを生成](docs/integrations.md#cloudflare-workers) |
 
 ブログ用の HTML はアプリの `index.html` を元に生成し、`head` 直下のタイトル、説明、canonical、OGP、Twitter カードの情報を差し替えます。SSR ビルドと設定を共有する場合も、ブログ用のファイルはクライアントビルドでのみ生成します。
@@ -246,7 +245,7 @@ export function BlogPage() {
 
 ### 本文だけを表示する
 
-取得済みの `Article` を `ArticleBody` に渡せば、`BlogProvider` なしで本文を表示できます。見出し、GFM、音楽プレイヤー、`headingLevel`、`markdown` は標準 UI と同じ処理を使います。
+取得済みの `Article` を `ArticleBody` に渡せば、`BlogProvider` なしで本文を表示できます。見出し、GFM、URL の埋め込み、`headingLevel`、`markdown` は標準 UI と同じ処理を使います。
 
 ```tsx
 import { ArticleBody, type Article } from '@samunohito/emblenote/react'
@@ -312,7 +311,6 @@ pnpm exec vite examples/minimal
 | --- | --- | --- |
 | core | 型と、一覧・検索・RSS の出力の定義（`list-outputs.ts`） | すべて |
 | markdown | 原稿の読み込みと検証 | Node.js |
-| embeds | SoundCloud・Suno の URL から曲情報への変換 | Node.js |
 | og | OGP 画像の描画 | Node.js |
 | vite | プラグイン本体。開発サーバーとビルド出力 | Node.js |
 | cloudflare | 予約記事を公開時刻から配信するハンドラー | Workers |

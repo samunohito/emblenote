@@ -28,7 +28,6 @@ const article: Article = {
   description: '',
   body: '## Title 2\n\nParagraph\n\n<script>alert(1)</script>',
   headings: [{ level: 2, text: 'Title 2', id: 'abc', line: 1 }],
-  players: {},
 }
 const summary = { date: '2026-01-01', status: 'published', tags: [], category: 'Development' }
 const posts = [
@@ -781,24 +780,6 @@ test('ホストと同名の見出しでも、その記事の目次と本文のID
   const href = container.querySelector('details a')!.getAttribute('href')!
   expect(document.getElementById(href.slice(1))).toBe(container.querySelector('article h2'))
   expect(document.getElementById('abc')?.textContent).toBe('ホスト')
-})
-
-test('同じサービスの曲をフレーム名とリンク名で区別できる', async () => {
-  const song = (id: string) => ({ service: 'Suno', url: 'https://suno.com/song/' + id })
-  const post = {
-    ...article,
-    body: song('one').url + '\n\n' + song('two').url,
-    players: { 1: song('one'), 3: song('two') },
-  }
-  vi.stubGlobal('fetch', async (url: string) => Response.json(url.endsWith('posts.json') ? [post] : post))
-  const { container } = render(<Blog router={routerAt('/blog/post')} />)
-  await screen.findByText('Title')
-  expect(new Set(Array.from(container.querySelectorAll('iframe'), (frame) => frame.title)).size).toBe(2)
-  const links = screen.getAllByRole('link', { name: /Suno/ })
-  expect(links).toHaveLength(2)
-  expect(links[0].getAttribute('aria-label') ?? links[0].textContent).not.toBe(
-    links[1].getAttribute('aria-label') ?? links[1].textContent,
-  )
 })
 
 test('独自の画面でもProviderなしで本文の見出しとプレイヤーを描画できる', () => {

@@ -13,7 +13,6 @@ import remarkGfm from 'remark-gfm'
 import type { Article } from '../core/types.js'
 import { cx } from './class-names.js'
 import { EMBED_TAG, type Embed, findEmbed, markEmbeds } from './embeds.js'
-import { RecordingPlayer } from './recording-player.js'
 import type { HeadingLevel } from './view.js'
 
 type Tag = keyof JSX.IntrinsicElements
@@ -36,7 +35,7 @@ export type MarkdownOptions = {
 
 /** 取得済みの記事を単独で表示するときの本文と見出しの設定。 */
 export type ArticleBodyProps = {
-  /** `useBlogPost` などで取得した、本文・見出し・プレイヤー情報を含む記事。 */
+  /** `useBlogPost` などで取得した、本文と見出しを含む記事。 */
   post: Article
   /** 本文の `h1` に対応する見出しレベル。既定は1。たとえば2なら `##` は `h3` になり、上限は `h6`。 */
   headingLevel?: HeadingLevel
@@ -90,12 +89,11 @@ const MarkdownBody = memo(function MarkdownBody(props: MarkdownBodyProps) {
 
 /** 取得し直した記事は別のオブジェクトになるので、本文に使う項目の中身を比べる。 */
 function isSameContent(previous: MarkdownBodyProps, next: MarkdownBodyProps) {
-  const serialize = ({ headings, players }: Article) => JSON.stringify([headings, players])
   return (
     previous.headingLevel === next.headingLevel &&
     previous.options === next.options &&
     previous.article.body === next.article.body &&
-    serialize(previous.article) === serialize(next.article)
+    JSON.stringify(previous.article.headings) === JSON.stringify(next.article.headings)
   )
 }
 
@@ -123,11 +121,8 @@ function createTagComponent(tag: Tag, { article, headingLevel, options }: Markdo
 
   return function MarkdownElement({ node, className, ...props }: ElementProps) {
     const ids = useContext(HeadingIds)
-    // 見出しのIDと曲情報は、Markdownの行番号で対応付ける。
+    // 見出しのIDは、Markdownの行番号で対応付ける。
     const line = node?.position?.start.line
-    const recording = tag === 'a' && line ? article.players[line] : undefined
-    if (recording) return <RecordingPlayer recording={recording} />
-
     const heading = isHeading ? article.headings.find((heading) => heading.line === line) : undefined
     const target = tag === 'a' && props.href?.startsWith('#') ? ids.get(props.href.slice(1)) : undefined
     return createElement(Element, {
